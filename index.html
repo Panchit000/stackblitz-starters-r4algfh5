@@ -1179,6 +1179,8 @@ function renderAdmin(){
     </div>
     ${renderSeedCard()}
     ${renderAdminUserList()}
+    ${renderAllPredictionsCard()}
+    ${renderRawSearchCard()}
     ${renderAdminUserEditor()}
     ${renderAdminConsolidated()}
     ${tournamentBlock("CL")}
@@ -1211,6 +1213,99 @@ function renderAdminUserList(){
     <h2>Participantes registrados (${users.length})</h2>
     <p class="hint">Eliminar un jugador borra su cuenta y sus pronósticos de ambos torneos. No se puede deshacer.</p>
     ${rows||'<div class="empty">No hay participantes registrados.</div>'}
+  </div>`;
+}
+/* Lista TODAS las llaves de pronósticos guardadas en la base (de los dos torneos),
+   indicando si tienen o no una cuenta de usuario asociada. Es la red de seguridad:
+   si un jugador aparece en la Tabla de puntos pero no en "Participantes registrados"
+   (por cualquier motivo — cuenta borrada por fuera de la app, datos cargados directo
+   en la base, alguna inconsistencia de nombres, etc.), siempre va a aparecer acá y
+   se puede borrar directamente por su llave exacta. */
+function allPredictionKeysList(){
+  const registeredSlugs=new Set(allUsersList().map(u=>slug(u.name)));
+  const out=[];
+  ["CL","CS"].forEach(t=>{
+    lsKeys("pred:"+t+":").forEach(k=>{
+      const s=k.slice(("pred:"+t+":").length);
+      let p=null; try{ p=JSON.parse(lsGet(k)); }catch(e){}
+      out.push({t, key:k, slug:s, displayName:(p&&p.displayName)||s, hasAccount:registeredSlugs.has(s)});
+    });
+  });
+  out.sort((a,b)=> (a.displayName||"").localeCompare(b.displayName||"") || a.t.localeCompare(b.t));
+  return out;
+}
+function adminDeletePredKey(key){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  if(!confirm(`¿Eliminar el pronóstico "${key}"? No se puede deshacer.`)) return;
+  lsDel(key);
+  toast("Pronóstico eliminado");
+  render();
+}
+function renderAllPredictionsCard(){
+  const all=allPredictionKeysList();
+  if(!all.length) return "";
+  const rows=all.map(o=>`
+    <div class="phase-row">
+      <div class="pname">${esc(o.displayName)} <span class="muted">(${o.t==="CL"?"Libertadores":"Sudamericana"})</span></div>
+      <div class="pstatus">${o.hasAccount?"✅ tiene cuenta registrada":"⚠️ sin cuenta asociada"} · <span class="muted">${esc(o.key)}</span></div>
+      <button class="btn ghost" onclick="adminDeletePredKey('${o.key.replace(/'/g,"\\'")}')">🗑 Eliminar</button>
+    </div>`).join("");
+  return `<div class="card">
+    <h2>Todos los pronósticos guardados (${all.length})</h2>
+    <p class="hint">Lista completa, de los dos torneos. Si un jugador aparece en la Tabla de puntos pero no lo encontrás en "Participantes registrados" de arriba, buscalo acá por su nombre y torneo, y eliminalo directamente con este botón.</p>
+    ${rows}
+  </div>`;
+}
+/* Búsqueda cruda: revisa TODAS las llaves guardadas (cuentas, pronósticos, sesión, cuadro,
+   resultados, lo que sea) buscando coincidencias por texto, tanto en el nombre de la llave
+   como en su contenido. Es el último recurso si algo sigue sin aparecer en ningún otro lado. */
+function adminSearchRaw(){
+  const q=(document.getElementById("rawSearchInput").value||"").trim().toLowerCase();
+  if(!q){ toast("Escribí un nombre o parte de un texto para buscar"); return; }
+  const allKeys=new Set();
+  Object.keys(CACHE).forEach(k=>allKeys.add(k));
+  rawLsKeys("").forEach(k=>allKeys.add(k));
+  const matches=[];
+  allKeys.forEach(k=>{
+    const val=lsGet(k)||"";
+    if(k.toLowerCase().includes(q)||val.toLowerCase().includes(q)) matches.push({key:k,value:val});
+  });
+  STATE._rawSearch={q,matches};
+  renderTab();
+}
+function adminDeleteRawKey(key){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  if(!confirm(`¿Eliminar la llave "${key}" de la base de datos? Esto puede afectar cualquier parte de la app que dependa de ella. No se puede deshacer.`)) return;
+  lsDel(key);
+  toast(`"${key}" eliminada`);
+  if(STATE._rawSearch) STATE._rawSearch.matches=STATE._rawSearch.matches.filter(m=>m.key!==key);
+  render();
+}
+function renderRawSearchCard(){
+  const r=STATE._rawSearch;
+  let resultsHtml="";
+  if(r){
+    if(!r.matches.length){
+      resultsHtml=`<p class="hint">Sin coincidencias para "${esc(r.q)}".</p>`;
+    }else{
+      resultsHtml=r.matches.map(m=>{
+        const preview=m.value.length>140?m.value.slice(0,140)+"…":m.value;
+        return `<div class="phase-row">
+          <div class="pname" style="font-family:var(--mono);font-size:12.5px">${esc(m.key)}</div>
+          <div class="pstatus" style="font-family:var(--mono);font-size:11px">${esc(preview)}</div>
+          <button class="btn ghost" onclick="adminDeleteRawKey('${m.key.replace(/'/g,"\\'")}')">🗑 Eliminar</button>
+        </div>`;
+      }).join("");
+    }
+  }
+  return `<div class="card">
+    <h2>🔧 Búsqueda avanzada (cualquier rastro en la base)</h2>
+    <p class="hint">Último recurso: busca por texto en TODAS las llaves guardadas (cuentas, pronósticos, cuadro, resultados, sesión) y su contenido — no solo pronósticos. Útil si algo quedó guardado de una forma inesperada y no aparece en ninguna otra lista de esta pestaña.</p>
+    <div class="btn-row" style="align-items:flex-end">
+      <div class="field-group"><span>Buscar</span><input id="rawSearchInput" type="text" placeholder="Ej: Sergio" ${inp("min-width:200px")}></div>
+      <button class="btn" onclick="adminSearchRaw()">Buscar</button>
+    </div>
+    ${resultsHtml}
   </div>`;
 }
 function renderAdminUserEditor(){
