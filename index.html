@@ -758,6 +758,90 @@ function computeLeaderboard(t){
   return rows;
 }
 
+/* Asigna el mismo puesto si dos filas empatan en TODOS los criterios de desempate
+   (ranking "1,1,3,4..." en vez de "1,2,3,4..."). Se usa tanto en la Tabla principal
+   como en la evolución por fase. */
+function assignRanks(rows,tieKeys){
+  let rank=1;
+  rows.forEach((r,i)=>{
+    if(i>0){
+      const prev=rows[i-1];
+      const same=tieKeys.every(k=>r[k]===prev[k]);
+      if(!same) rank=i+1;
+    }
+    r._rank=rank;
+  });
+  return rows;
+}
+
+/* ¿Ya están cargados TODOS los resultados reales de esta fase (para las llaves que
+   tienen ambos equipos cargados)? Se usa para saber hasta qué fase mostrar en la
+   evolución por fase — solo se muestran fases 100% cerradas y resueltas. */
+function roundComplete(t,round){
+  const seriesList=(STATE.brackets[t][round.key]||[]).filter(s=>s.home&&s.away);
+  if(!seriesList.length) return false;
+  return seriesList.every(s=>{
+    const act=(STATE.results[t]||{})[round.key+"-"+s.id];
+    if(!act) return false;
+    if(round.vuelta) return act.idaH!=null&&act.idaA!=null&&act.vueltaH!=null&&act.vueltaA!=null&&!!act.clasificado;
+    return act.unicoH!=null&&act.unicoA!=null&&!!act.clasificado;
+  });
+}
+
+/* Puntaje ACUMULADO de cada jugador considerando solo un subconjunto de rondas
+   (por ejemplo: "Previa" sola, o "Previa + Octavos" juntas). */
+function computeCumulativeScores(t,roundsSubset){
+  const preds=STATE.allPreds[t]||[];
+  const rows=preds.map(p=>{
+    let total=0,exact=0,clasOk=0,diffOk=0,semiFinalPts=0;
+    roundsSubset.forEach(r=>{
+      (STATE.brackets[t][r.key]||[]).forEach(series=>{
+        const id=r.key+"-"+series.id;
+        const sc=scoreSeries(r,p.entries[id],(STATE.results[t]||{})[id]);
+        if(sc){
+          total+=sc.total; exact+=sc.exactCount; clasOk+=sc.clasOk; diffOk+=sc.diffCount;
+          if(r.key==="semifinal"||r.key==="final") semiFinalPts+=sc.total;
+        }
+      });
+    });
+    return {name:p.displayName||"(sin nombre)",total,exact,clasOk,diffOk,semiFinalPts};
+  });
+  rows.sort((a,b)=>b.total-a.total||b.exact-a.exact||b.clasOk-a.clasOk||b.semiFinalPts-a.semiFinalPts||b.diffOk-a.diffOk);
+  assignRanks(rows,["total","exact","clasOk","semiFinalPts","diffOk"]);
+  return rows;
+}
+
+/* Progresión: para cada fase ya CERRADA (en orden), calcula el puesto acumulado
+   de cada jugador considerando esa fase y todas las anteriores. Se detiene en la
+   primera fase que todavía no está 100% resuelta (no tiene sentido "adelantar"
+   fases futuras sin resultados). */
+function computePhaseProgression(t){
+  const rounds=TOURNEYS[t].rounds;
+  const completedRounds=[];
+  for(const r of rounds){
+    if(roundComplete(t,r)) completedRounds.push(r);
+    else break;
+  }
+  if(!completedRounds.length) return {rounds:[],players:[]};
+
+  const playerMap={};
+  completedRounds.forEach((r,idx)=>{
+    const subset=completedRounds.slice(0,idx+1);
+    const snap=computeCumulativeScores(t,subset);
+    snap.forEach(s=>{
+      if(!playerMap[s.name]) playerMap[s.name]={name:s.name,history:[]};
+      playerMap[s.name].history.push({round:r,rank:s._rank,total:s.total});
+    });
+  });
+  const players=Object.values(playerMap);
+  // ordenar por el puesto en la última fase cerrada (los que van punteros arriba)
+  players.sort((a,b)=>{
+    const la=a.history[a.history.length-1], lb=b.history[b.history.length-1];
+    return la.rank-lb.rank;
+  });
+  return {rounds:completedRounds,players};
+}
+
 /* =====================================================================
    UI HELPERS
    ===================================================================== */
@@ -1476,21 +1560,6 @@ function renderTabla(){
   csRows.forEach(r=>{ const k=r.name.toLowerCase(); combinedMap[k]=combinedMap[k]||{name:r.name,total:0}; combinedMap[k].total+=r.total; });
   const combined=Object.values(combinedMap).sort((a,b)=>b.total-a.total);
 
-  // Asigna el mismo puesto si dos filas empatan en TODOS los criterios de desempate
-  // (ranking "1,1,3,4..." en vez de "1,2,3,4..."), en vez de que el puesto solo
-  // dependa de la posición en la lista.
-  function assignRanks(rows, tieKeys){
-    let rank=1;
-    rows.forEach((r,i)=>{
-      if(i>0){
-        const prev=rows[i-1];
-        const same=tieKeys.every(k=>r[k]===prev[k]);
-        if(!same) rank=i+1;
-      }
-      r._rank=rank;
-    });
-    return rows;
-  }
   assignRanks(clRows, ["total","exact","clasOk","semiFinalPts","diffOk"]);
   assignRanks(csRows, ["total","exact","clasOk","semiFinalPts","diffOk"]);
   assignRanks(combined, ["total"]);
@@ -1501,7 +1570,41 @@ function renderTabla(){
   return `
     <div class="card"><h2>1. Ranking Copa Libertadores</h2><p class="hint">Desempate: exactos → clasificados → puntos semis/final → diferencias de gol. Si dos participantes empatan en TODOS estos criterios, quedan en el mismo puesto (ej: ambos primeros, y el siguiente pasa a ser tercero).</p><table>${thead}<tbody>${mkRows(clRows)}</tbody></table></div>
     <div class="card"><h2>2. Ranking Copa Sudamericana</h2><p class="hint">Incluye la Fase Previa (×1). Mismo criterio de desempate y de empate en el puesto.</p><table>${thead}<tbody>${mkRows(csRows)}</tbody></table></div>
-    <div class="card"><h2>3. Ranking combinado</h2><p class="hint">Suma el puntaje de ambos torneos por participante. Empate en puntos = mismo puesto.</p><table><thead><tr><th>#</th><th>Participante</th><th>Puntos totales</th></tr></thead><tbody>${comb3}</tbody></table></div>`;
+    <div class="card"><h2>3. Ranking combinado</h2><p class="hint">Suma el puntaje de ambos torneos por participante. Empate en puntos = mismo puesto.</p><table><thead><tr><th>#</th><th>Participante</th><th>Puntos totales</th></tr></thead><tbody>${comb3}</tbody></table></div>
+    ${renderPhaseProgressionCard("CL")}
+    ${renderPhaseProgressionCard("CS")}`;
+}
+/* Tarjeta adicional: evolución del puesto de cada jugador fase a fase (solo fases
+   ya 100% cerradas y resueltas). Ejemplo: si un jugador iba 1° después de la Fase
+   Previa y terminó 5° después de Octavos, esto lo muestra con una flecha. */
+function renderPhaseProgressionCard(t){
+  const {rounds,players}=computePhaseProgression(t);
+  if(!rounds.length){
+    return `<div class="card"><h2>4. Evolución por fase — ${TOURNEYS[t].label}</h2><p class="hint">Todavía no hay ninguna fase 100% cerrada y resuelta — esta tabla se va completando automáticamente a medida que termina cada fase.</p></div>`;
+  }
+  const headHtml=rounds.map(r=>`<th>${esc(r.label)}</th>`).join("");
+  const rowsHtml=players.map(p=>{
+    const cells=rounds.map((r,i)=>{
+      const snap=p.history[i];
+      if(!snap) return `<td class="muted">—</td>`;
+      let arrow=`<span class="muted">–</span>`;
+      if(i>0){
+        const prevSnap=p.history[i-1];
+        if(prevSnap){
+          if(snap.rank<prevSnap.rank) arrow=`<span style="color:var(--gold-bright)">▲ ${prevSnap.rank-snap.rank}</span>`;
+          else if(snap.rank>prevSnap.rank) arrow=`<span style="color:var(--red)">▼ ${snap.rank-prevSnap.rank}</span>`;
+          else arrow=`<span class="muted">= </span>`;
+        }
+      }
+      return `<td style="white-space:nowrap"><b>#${snap.rank}</b> ${arrow} <span class="muted">(${snap.total.toFixed(2)} pts)</span></td>`;
+    }).join("");
+    return `<tr><td><b>${esc(p.name)}</b></td>${cells}</tr>`;
+  }).join("");
+  return `<div class="card">
+    <h2>4. Evolución por fase — ${TOURNEYS[t].label}</h2>
+    <p class="hint">Puesto acumulado de cada jugador apenas termina cada fase (solo se muestran fases ya cerradas y con todos sus resultados cargados). ▲ = subió puestos respecto a la fase anterior · ▼ = bajó · el puntaje entre paréntesis es el acumulado hasta esa fase inclusive.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Jugador</th>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+  </div>`;
 }
 
 /* =====================================================================
