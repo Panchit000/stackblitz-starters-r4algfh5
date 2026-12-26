@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Polla CONMEBOL 2026</title>
+<title>Polla CONMEBOL 2027</title>
 <style>
   :root{
     --pitch:#0d3b2e; --pitch-deep:#082a20; --pitch-line:#124a39;
@@ -25,10 +25,11 @@
   .rung:not(:last-child)::after{content:"";position:absolute;right:0;top:50%;width:1px;height:22px;background:var(--line);transform:translateY(-50%);}
   .rung .name{display:block;font-family:var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--chalk-dim);}
   .rung .mult{display:block;font-weight:800;color:var(--gold);font-family:var(--mono);}
-  .rung:nth-child(1) .name{font-size:10px;} .rung:nth-child(1) .mult{font-size:15px;opacity:.55;}
-  .rung:nth-child(2) .name{font-size:10.5px;} .rung:nth-child(2) .mult{font-size:18px;opacity:.7;}
-  .rung:nth-child(3) .name{font-size:11px;} .rung:nth-child(3) .mult{font-size:22px;opacity:.85;color:var(--gold-bright);}
-  .rung:nth-child(4) .name{font-size:12px;} .rung:nth-child(4) .mult{font-size:28px;color:var(--gold-bright);text-shadow:0 0 14px rgba(231,198,90,.5);}
+  .rung:nth-child(1) .name{font-size:10px;} .rung:nth-child(1) .mult{font-size:14px;opacity:.5;}
+  .rung:nth-child(2) .name{font-size:10px;} .rung:nth-child(2) .mult{font-size:15px;opacity:.6;}
+  .rung:nth-child(3) .name{font-size:10.5px;} .rung:nth-child(3) .mult{font-size:18px;opacity:.75;}
+  .rung:nth-child(4) .name{font-size:11px;} .rung:nth-child(4) .mult{font-size:22px;opacity:.88;color:var(--gold-bright);}
+  .rung:nth-child(5) .name{font-size:12px;} .rung:nth-child(5) .mult{font-size:28px;color:var(--gold-bright);text-shadow:0 0 14px rgba(231,198,90,.5);}
   /* IDENTITY BAR */
   .me-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:18px;}
   .me-bar .tag{font-size:12px;color:var(--chalk-dim);flex:1 1 100%;}
@@ -58,8 +59,13 @@
   .bcol .dates{font-size:11px;color:var(--gold-bright);opacity:.85;margin-bottom:10px;font-family:var(--mono);}
   .series{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:16px;}
   .series .row{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
-  .series input.team{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--chalk);padding:6px 8px;border-radius:6px;font-size:13px;}
+  .series input.team,.series input.gteam{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--chalk);padding:6px 8px;border-radius:6px;font-size:13px;}
   .series .vs{text-align:center;font-family:var(--mono);font-size:10px;color:var(--chalk-dim);opacity:.6;margin:2px 0;}
+  /* GRUPOS */
+  .groups-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
+  .groups-grid .series{margin-bottom:0;}
+  .series .gtitle{margin:0 0 8px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-bright);}
+  .series input.seedin{width:52px;flex:none;background:var(--ink);border:1px solid var(--line);color:var(--gold-bright);padding:6px 4px;border-radius:6px;font-size:12px;text-align:center;font-family:var(--mono);}
   /* BUTTONS */
   .btn{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:var(--gold);color:var(--ink);border:none;padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:700;}
   .btn:hover{background:var(--gold-bright);}
@@ -134,19 +140,29 @@ const SUPABASE_ANON_KEY = "sb_publishable_sO7uNy0Ps0h3Amd7Ys0ojQ_X_OhSnx2";
 const SUPABASE_TABLE = "kv_store";
 
 /* =====================================================================
-   STORAGE — capa unificada:
-   - CACHE: copia en memoria de TODOS los datos (clave -> valor string)
-   - Si Supabase está configurado: CACHE se sincroniza en vivo con la nube
-     (vía Supabase Realtime), así que un cambio de cualquier persona se ve
-     reflejado en todos los dispositivos conectados, casi en tiempo real.
-   - Si Supabase NO está configurado: se usa localStorage como respaldo
-     (comportamiento "solo este dispositivo").
+   TEMPORADA Y ALMACENAMIENTO
+   - Los datos de esta temporada (cuadro, grupos, pronósticos, resultados, calendario)
+     viven bajo el prefijo "2027:" para NO mezclarse con los de 2026.
+   - Las cuentas de usuario ("user:*") y la contraseña de admin son GLOBALES: los
+     jugadores y el administrador de 2026 siguen funcionando sin volver a registrarse.
+   - La sesión del usuario y la del admin son SOLO de cada dispositivo: nunca se
+     guardan en la nube (antes viajaban a la base y podían "abrirle" la sesión a otros).
    ===================================================================== */
+const SEASON = "2027";
+const NS = SEASON + ":";
+const GLOBAL_PREFIXES = ["user:", "adminPassword"];
+const LOCAL_ONLY = ["session", "adminSession"];
 const MEM = {};
-let CACHE = {};
+let CACHE = {};           // clave de almacenamiento -> valor (string)
 let cloudEnabled = false;
 let sb = null;
 let appBooted = false;
+
+function isGlobalKey(k){ return GLOBAL_PREFIXES.some(p=>k.startsWith(p)); }
+function isLocalOnly(k){ return LOCAL_ONLY.indexOf(k)!==-1; }
+function sk(k){ return (isGlobalKey(k)||isLocalOnly(k)) ? k : NS+k; }           // clave real de almacenamiento
+function isRelevantStorageKey(k){ return k.startsWith(NS)||isGlobalKey(k); }
+function unsk(k){ return (isGlobalKey(k)||isLocalOnly(k)) ? k : (k.startsWith(NS)?k.slice(NS.length):k); }
 
 function isCloudConfigured(){
   return SUPABASE_URL && SUPABASE_URL.indexOf("TU_PROJECT_URL")===-1 && SUPABASE_URL.length>10
@@ -169,48 +185,66 @@ function rawLsKeys(prefix){
   return out;
 }
 
-// Estas 4 funciones son las que usa el resto de la app (misma firma de siempre).
-function lsGet(key){
-  if(Object.prototype.hasOwnProperty.call(CACHE,key)) return CACHE[key];
-  return rawLsGet(key);
-}
-function lsSet(key,val){
-  CACHE[key]=val;
-  rawLsSet(key,val); // respaldo local siempre, aunque haya Supabase
-  if(cloudEnabled && sb){
-    sb.from(SUPABASE_TABLE).upsert({ key, value: val }).then(({error})=>{
-      if(error) console.error("Supabase upsert error", key, error);
-    });
+function cloudUpsert(k,val){
+  if(cloudEnabled&&sb){
+    sb.from(SUPABASE_TABLE).upsert({ key:k, value:val }).then(({error})=>{ if(error) console.error("Supabase upsert error",k,error); });
   }
 }
-function lsDel(key){
-  delete CACHE[key];
-  rawLsDel(key);
-  if(cloudEnabled && sb){
-    sb.from(SUPABASE_TABLE).delete().eq("key",key).then(({error})=>{
-      if(error) console.error("Supabase delete error", key, error);
-    });
+function cloudDelete(k){
+  if(cloudEnabled&&sb){
+    sb.from(SUPABASE_TABLE).delete().eq("key",k).then(({error})=>{ if(error) console.error("Supabase delete error",k,error); });
   }
-}
-function lsKeys(prefix){
-  const set=new Set();
-  Object.keys(CACHE).forEach(k=>{ if(k.startsWith(prefix)) set.add(k); });
-  rawLsKeys(prefix).forEach(k=>set.add(k));
-  return Array.from(set);
 }
 
-/* ¿El usuario está en medio de escribir algo (un input/select con foco dentro
-   del contenido de la pestaña)? Si es así, no lo interrumpimos con un re-render
-   automático cuando llega un cambio remoto de otra persona. */
+// Estas 4 funciones son las que usa el resto de la app (misma firma de siempre).
+function lsGet(key){
+  const k=sk(key);
+  if(isLocalOnly(key)) return rawLsGet(k);
+  if(cloudEnabled) return Object.prototype.hasOwnProperty.call(CACHE,k)?CACHE[k]:null;
+  if(Object.prototype.hasOwnProperty.call(CACHE,k)) return CACHE[k];
+  return rawLsGet(k);
+}
+function lsSet(key,val){
+  const k=sk(key);
+  if(isLocalOnly(key)){ rawLsSet(k,val); return; }
+  CACHE[k]=val;
+  rawLsSet(k,val);
+  cloudUpsert(k,val);
+}
+function lsDel(key){
+  const k=sk(key);
+  if(isLocalOnly(key)){ rawLsDel(k); return; }
+  delete CACHE[k];
+  rawLsDel(k);
+  cloudDelete(k);
+}
+function lsKeys(prefix){
+  const p=sk(prefix);
+  const set=new Set();
+  Object.keys(CACHE).forEach(k=>{ if(k.startsWith(p)) set.add(k); });
+  if(!cloudEnabled) rawLsKeys(p).forEach(k=>set.add(k));
+  return Array.from(set).map(unsk);
+}
+
+/* Acceso "crudo" por clave real de almacenamiento (solo para la búsqueda avanzada del admin) */
+function allStorageKeys(){
+  const set=new Set(Object.keys(CACHE));
+  if(!cloudEnabled) rawLsKeys("").forEach(k=>{ if(isRelevantStorageKey(k)) set.add(k); });
+  return Array.from(set);
+}
+function storageGet(k){ return Object.prototype.hasOwnProperty.call(CACHE,k)?CACHE[k]:rawLsGet(k); }
+function storageDel(k){ delete CACHE[k]; rawLsDel(k); cloudDelete(k); }
+
+/* ¿El usuario está en medio de escribir algo? Si es así, no lo interrumpimos con un
+   re-render automático cuando llega un cambio remoto de otra persona. */
 function isUserEditing(){
   const el=document.activeElement;
   const tabContent=document.getElementById("tabContent");
-  return !!(el && tabContent && tabContent.contains(el) && (el.tagName==="INPUT"||el.tagName==="SELECT"));
+  return !!(el && tabContent && tabContent.contains(el) && (el.tagName==="INPUT"||el.tagName==="SELECT"||el.tagName==="TEXTAREA"));
 }
 
-/* Vuelve a poblar el STATE (brackets, resultados, estado de fases) desde
-   la CACHE actual — se usa al iniciar y cada vez que llega un cambio remoto. */
 function refreshStateFromStorage(){
+  applyCalendar("CL"); applyCalendar("CS");
   STATE.brackets.CL=loadBracket("CL");
   STATE.brackets.CS=loadBracket("CS");
   STATE.results.CL=loadResults("CL");
@@ -238,25 +272,23 @@ async function initCloud(){
   }
   try{
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const { data, error } = await sb.from(SUPABASE_TABLE).select("key,value");
+    const { data, error } = await sb.from(SUPABASE_TABLE).select("key,value").range(0,4999);
     if(error) throw error;
     const remote={};
-    (data||[]).forEach(row=>{ remote[row.key]=row.value; });
-    // La nube manda: lo que ya exista ahí pisa lo que hubiera solo local.
-    CACHE=Object.assign({}, CACHE, remote);
+    (data||[]).forEach(row=>{ if(isRelevantStorageKey(row.key)) remote[row.key]=row.value; });
+    CACHE=remote;
     cloudEnabled=true;
+    // Limpieza: versiones anteriores guardaban la sesión (y la sesión de admin) en la nube
+    // por error. Se borran para que nadie herede la sesión de otra persona.
+    sb.from(SUPABASE_TABLE).delete().in("key",LOCAL_ONLY).then(()=>{});
     bootApp();
-    // A partir de acá, cualquier cambio (propio o de otra persona) llega en vivo
-    // vía Supabase Realtime (requiere tener la réplica activada — ver la guía).
-    sb.channel("kv-changes")
+    sb.channel("kv-changes-"+SEASON)
       .on("postgres_changes", { event:"*", schema:"public", table:SUPABASE_TABLE }, payload=>{
-        if(payload.eventType==="DELETE"){
-          delete CACHE[payload.old.key];
-        }else{
-          CACHE[payload.new.key]=payload.new.value;
-        }
+        const key = payload.eventType==="DELETE" ? (payload.old&&payload.old.key) : (payload.new&&payload.new.key);
+        if(!key||!isRelevantStorageKey(key)) return;
+        if(payload.eventType==="DELETE") delete CACHE[key]; else CACHE[key]=payload.new.value;
         if(!appBooted) return;
-        if(isUserEditing()) return; // no interrumpir a alguien que está tipeando
+        if(isUserEditing()) return;
         refreshStateFromStorage();
         render();
       })
@@ -269,81 +301,73 @@ async function initCloud(){
 }
 
 /* =====================================================================
-   CONFIGURACIÓN DE TORNEOS Y RONDAS
+   CONFIGURACIÓN DE TORNEOS Y RONDAS — EDICIÓN 2027
+   Fechas según el calendario CONMEBOL 2027 publicado; son editables desde
+   ⚙ Admin → Calendario (las fechas exactas pueden ajustarse por la CONMEBOL).
    ===================================================================== */
 const TOURNEYS = {
   CL:{
-
     label:"Copa Libertadores", short:"Libertadores",
     rounds:[
-      {key:"octavos",   label:"Octavos de Final",  mult:1,    n:8, vuelta:true,  dates:{ida:"11–13 de agosto 2026",        vuelta:"18–20 de agosto 2026"},        startDate:"2026-08-11"},
-      {key:"cuartos",   label:"Cuartos de Final",   mult:1.25, n:4, vuelta:true,  dates:{ida:"8–10 de septiembre 2026",     vuelta:"15–17 de septiembre 2026"},    startDate:"2026-09-08"},
-      {key:"semifinal", label:"Semifinal",           mult:1.5,  n:2, vuelta:true,  dates:{ida:"14–15 de octubre 2026",       vuelta:"21–22 de octubre 2026"},        startDate:"2026-10-14"},
-      {key:"final",     label:"Final",               mult:2,    n:1, vuelta:false, dates:{unico:"28 de noviembre 2026 · Estadio Centenario, Montevideo"},            startDate:"2026-11-28"}
+      {key:"grupos",    type:"grupos", label:"Fase de Grupos",   mult:1,    n:8, vuelta:false, dates:{text:"6 de abril – 27 de mayo 2027 (6 fechas)"}, startDate:"2027-04-06"},
+      {key:"octavos",   label:"Octavos de Final", mult:1,    n:8, vuelta:true,  dates:{ida:"10–12 de agosto 2027",     vuelta:"17–19 de agosto 2027"},     startDate:"2027-08-10"},
+      {key:"cuartos",   label:"Cuartos de Final", mult:1.25, n:4, vuelta:true,  dates:{ida:"7–9 de septiembre 2027",   vuelta:"14–16 de septiembre 2027"}, startDate:"2027-09-07"},
+      {key:"semifinal", label:"Semifinal",        mult:1.5,  n:2, vuelta:true,  dates:{ida:"12–14 de octubre 2027",    vuelta:"19–21 de octubre 2027"},    startDate:"2027-10-12"},
+      {key:"final",     label:"Final",            mult:2,    n:1, vuelta:false, dates:{unico:"27 de noviembre 2027 · sede por confirmar"},                  startDate:"2027-11-27"}
     ]
   },
   CS:{
     label:"Copa Sudamericana", short:"Sudamericana",
     rounds:[
-      {key:"previa",    label:"Fase Previa",         mult:1,    n:8, vuelta:true,  dates:{ida:"21–23 de julio 2026",         vuelta:"28–30 de julio 2026"},          startDate:"2026-07-21"},
-      {key:"octavos",   label:"Octavos de Final",    mult:1,    n:8, vuelta:true,  dates:{ida:"11–13 de agosto 2026",        vuelta:"18–20 de agosto 2026"},         startDate:"2026-08-11"},
-      {key:"cuartos",   label:"Cuartos de Final",    mult:1.25, n:4, vuelta:true,  dates:{ida:"8–10 de septiembre 2026",     vuelta:"15–17 de septiembre 2026"},     startDate:"2026-09-08"},
-      {key:"semifinal", label:"Semifinal",            mult:1.5,  n:2, vuelta:true,  dates:{ida:"13–14 de octubre 2026",       vuelta:"20–21 de octubre 2026"},        startDate:"2026-10-13"},
-      {key:"final",     label:"Final",                mult:2,    n:1, vuelta:false, dates:{unico:"21 de noviembre 2026 · Estadio Metropolitano, Barranquilla"},       startDate:"2026-11-21"}
+      {key:"grupos",    type:"grupos", label:"Fase de Grupos",   mult:1,    n:8, vuelta:false, dates:{text:"6 de abril – 27 de mayo 2027 (6 fechas)"}, startDate:"2027-04-06"},
+      {key:"previa",    label:"Fase Previa (Playoffs de Octavos)", mult:1, n:8, vuelta:true, dates:{ida:"20–22 de julio 2027", vuelta:"27–29 de julio 2027"},     startDate:"2027-07-20"},
+      {key:"octavos",   label:"Octavos de Final", mult:1,    n:8, vuelta:true,  dates:{ida:"10–12 de agosto 2027",     vuelta:"17–19 de agosto 2027"},     startDate:"2027-08-10"},
+      {key:"cuartos",   label:"Cuartos de Final", mult:1.25, n:4, vuelta:true,  dates:{ida:"7–9 de septiembre 2027",   vuelta:"14–16 de septiembre 2027"}, startDate:"2027-09-07"},
+      {key:"semifinal", label:"Semifinal",        mult:1.5,  n:2, vuelta:true,  dates:{ida:"12–14 de octubre 2027",    vuelta:"19–21 de octubre 2027"},    startDate:"2027-10-12"},
+      {key:"final",     label:"Final",            mult:2,    n:1, vuelta:false, dates:{unico:"20 de noviembre 2027 · sede por confirmar"},                  startDate:"2027-11-20"}
     ]
   }
 };
+const BASE_TOURNEYS = JSON.parse(JSON.stringify(TOURNEYS));
 const TAB_KEYS = ["cuadro","pronosticar","resultados","consolidado","tabla","reglas","admin"];
 
-/* =====================================================================
-   SEEDS Y LLAVES OFICIALES
-   ===================================================================== */
-const CL_SEEDS = {
-  1:"Flamengo",2:"Independiente Rivadavia",3:"Independiente del Valle",4:"Universidad Católica",
-  5:"Cerro Porteño",6:"Liga de Quito",7:"Corinthians",8:"Coquimbo Unido",
-  9:"Rosario Central",10:"Mirassol",11:"Palmeiras",12:"Cruzeiro",
-  13:"Platense",14:"Estudiantes (LP)",15:"Deportes Tolima",16:"Fluminense"
-};
-// Par [loSeed, hiSeed] — hi juega de local en la IDA, lo de local en la VUELTA
-const CL_OCTAVOS_PAIRS = [[4,14],[7,9],[1,12],[3,15],[6,10],[5,11],[8,13],[2,16]];
+/* Puntaje de la fase de grupos (por grupo se pronostican el 1º y el 2º) */
+const GROUP_PTS = { qualify:5, exactPos:3 };
 
-const CS_SEEDS = {
-  1:"Botafogo",2:"River Plate",3:"Montevideo City Torque",4:"Olimpia",5:"São Paulo",
-  6:"Macará",7:"Atlético Mineiro",8:"Recoleta",9:"Grêmio",10:"Bragantino",
-  11:"Vasco da Gama",12:"O'Higgins",13:"Tigre",14:"Caracas",15:"Cienciano",
-  16:"Santos",17:"Universidad Central",18:"Lanús",19:"Santa Fe",20:"Nacional",
-  21:"Boca Juniors",22:"Independiente Medellín",23:"Sporting Cristal",24:"Bolívar"
-};
-const CS_PREVIA_PAIRS = [[12,21],[9,24],[14,19],[11,22],[10,23],[16,17],[13,20],[15,18]];
-// Seed clasificado directo a Octavos que espera al ganador de cada llave de la Fase Previa
-const CS_PREVIA_FACES = [8,5,2,4,7,6,3,1];
-
-/* Convierte un par [lo,hi] en objeto {home, away, homeSeed, awaySeed}
-   donde home = el de seed más alto (juega de local en la IDA). */
-function buildSeries(loSeed, hiSeed, seedsMap){
-  return { home:seedsMap[hiSeed]||"", away:seedsMap[loSeed]||"", homeSeed:hiSeed, awaySeed:loSeed };
-}
-function buildSeedSeries(pairs, seedsMap){
-  return pairs.map(([a,b])=>{
-    const hi=Math.max(a,b), lo=Math.min(a,b);
-    return buildSeries(lo, hi, seedsMap);
+/* Calendario editable: se guarda como "calendar:CL" / "calendar:CS" y pisa los valores por defecto. */
+function applyCalendar(t){
+  let ov={};
+  const raw=lsGet("calendar:"+t);
+  if(raw){ try{ ov=JSON.parse(raw)||{}; }catch(e){ ov={}; } }
+  TOURNEYS[t].rounds.forEach((r,i)=>{
+    const base=BASE_TOURNEYS[t].rounds[i];
+    r.startDate=base.startDate;
+    r.dates=JSON.parse(JSON.stringify(base.dates));
+    const o=ov[r.key];
+    if(!o) return;
+    if(Object.prototype.hasOwnProperty.call(o,"startDate")) r.startDate=o.startDate;
+    ["text","ida","vuelta","unico"].forEach(f=>{ if(o[f]!=null&&o[f]!=="") r.dates[f]=o[f]; });
   });
 }
+function dateLabel(r){
+  if(r.type==="grupos") return r.dates.text||"Fechas por confirmar";
+  if(r.vuelta) return "Ida: "+(r.dates.ida||"por confirmar")+" · Vuelta: "+(r.dates.vuelta||"por confirmar");
+  return r.dates.unico||"Fecha por confirmar";
+}
 
+/* =====================================================================
+   CUADRO VACÍO: los equipos se cargan a mano (el sorteo todavía no se hizo)
+   ===================================================================== */
+function emptySeries(i){ return {id:i,home:"",away:"",homeSeed:null,awaySeed:null,faceSeed:null}; }
 function defaultBracket(t){
   const b={};
   TOURNEYS[t].rounds.forEach(r=>{
-    b[r.key]=Array.from({length:r.n},(_,i)=>({id:i,home:"",away:"",homeSeed:null,awaySeed:null}));
+    if(r.type==="grupos"){
+      b[r.key]=Array.from({length:r.n},(_,i)=>({id:i,name:String.fromCharCode(65+i),teams:["","","",""]}));
+    }else{
+      b[r.key]=Array.from({length:r.n},(_,i)=>emptySeries(i));
+    }
   });
-  if(t==="CL"){
-    buildSeedSeries(CL_OCTAVOS_PAIRS,CL_SEEDS).forEach((s,i)=>{ b.octavos[i]={id:i,...s}; });
-  }
-  if(t==="CS"){
-    buildSeedSeries(CS_PREVIA_PAIRS,CS_SEEDS).forEach((s,i)=>{ b.previa[i]={id:i,...s}; });
-    CS_PREVIA_FACES.forEach((topSeed,i)=>{
-      b.octavos[i]={id:i,home:"",away:CS_SEEDS[topSeed],homeSeed:null,awaySeed:topSeed};
-    });
-  }
   return b;
 }
 
@@ -357,7 +381,7 @@ let STATE={
 };
 
 /* =====================================================================
-   HELPERS DE ALMACENAMIENTO (sincrónicos — localStorage)
+   HELPERS DE ALMACENAMIENTO
    ===================================================================== */
 function loadBracket(t){
   const raw=lsGet("bracket:"+t);
@@ -561,118 +585,10 @@ function adminRenameUser(){
   document.getElementById("renameNew").value="";
   render();
 }
-/* El admin edita/corrige los pronósticos de cualquier jugador, sin restricciones de fecha ni de resultados. */
-function saveUserPredsAsAdmin(name){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
-  if(!name){ toast("Elegí un jugador"); return; }
-  const t=STATE.tournament;
-  const pred=loadMyPrediction(t,name);
-  pred.displayName=name;
-  document.querySelectorAll("#tabContent .ainp").forEach(inp=>{
-    const id=inp.dataset.id, field=inp.dataset.field;
-    if(!pred.entries[id]) pred.entries[id]={};
-    if(inp.tagName==="SELECT") pred.entries[id][field]=inp.value||null;
-    else pred.entries[id][field]=inp.value===""?null:parseInt(inp.value,10);
-  });
-  saveMyPrediction(t,name,pred);
-  toast(`Pronósticos de "${name}" actualizados`);
-  renderTab();
-}
 function adminPickEditUser(name){
   STATE._adminEditUser=name;
   renderTab();
 }
-
-/* ======================= PRECARGA DE JUGADORES Y APUESTAS (FASE PREVIA — SUDAMERICANA) ======================= */
-/* Orden de llaves (mismo orden que CS_PREVIA_PAIRS / previa-0 .. previa-7):
-   0 Boca Juniors vs O'Higgins · 1 Bolívar vs Grêmio · 2 Santa Fe vs Caracas ·
-   3 Independiente Medellín vs Vasco da Gama · 4 Sporting Cristal vs Bragantino ·
-   5 Universidad Central vs Santos · 6 Nacional vs Tigre · 7 Lanús vs Cienciano
-   Cada línea de "llaves": [idaLocalGol, idaVisitaGol, vueltaLocalGol, vueltaVisitaGol, clasificado] */
-const PRELOAD_PLAYERS=[
-  {name:"Factor sorpresa", llaves:[
-    [1,0,2,0,"O'Higgins"],[3,0,3,1,"Bolívar"],[2,0,1,1,"Santa Fe"],[1,1,1,0,"Vasco da Gama"],
-    [0,2,1,0,"Bragantino"],[1,2,1,0,"Santos"],[2,0,1,1,"Nacional"],[1,1,2,0,"Cienciano"]
-  ]},
-  {name:"Vidente", llaves:[
-    [1,1,1,1,"Boca Juniors"],[2,1,3,0,"Grêmio"],[3,0,1,1,"Santa Fe"],[1,1,1,1,"Vasco da Gama"],
-    [0,2,2,0,"Bragantino"],[0,2,4,0,"Santos"],[1,1,0,0,"Tigre"],[2,0,1,1,"Lanús"]
-  ]},
-  {name:"Toro de la fortuna", llaves:[
-    [2,0,1,2,"Boca Juniors"],[1,1,2,1,"Grêmio"],[2,0,1,1,"Santa Fe"],[1,1,2,1,"Vasco da Gama"],
-    [1,2,2,0,"Bragantino"],[0,2,2,0,"Santos"],[2,1,1,1,"Nacional"],[2,0,1,1,"Lanús"]
-  ]},
-  {name:"All in", llaves:[
-    [2,0,1,2,"Boca Juniors"],[2,1,3,0,"Grêmio"],[2,0,1,2,"Santa Fe"],[1,1,2,0,"Vasco da Gama"],
-    [2,2,2,0,"Bragantino"],[0,1,3,1,"Santos"],[1,0,0,0,"Nacional"],[2,1,1,1,"Lanús"]
-  ]},
-  {name:"Portugues", llaves:[
-    [3,0,0,0,"Boca Juniors"],[0,2,1,0,"Grêmio"],[1,0,0,0,"Santa Fe"],[0,2,1,0,"Vasco da Gama"],
-    [2,1,0,0,"Sporting Cristal"],[0,1,2,0,"Santos"],[0,1,2,0,"Tigre"],[1,0,0,0,"Lanús"]
-  ]},
-  {name:"MC del gol", llaves:[
-    [2,0,1,1,"Boca Juniors"],[2,0,2,1,"Bolívar"],[2,0,1,1,"Santa Fe"],[1,1,2,1,"Vasco da Gama"],
-    [1,1,2,1,"Bragantino"],[0,2,3,0,"Santos"],[1,0,1,1,"Nacional"],[2,0,1,1,"Lanús"]
-  ]},
-  {name:"Disidente", llaves:[
-    [1,0,2,1,"O'Higgins"],[2,1,3,0,"Grêmio"],[3,0,1,1,"Santa Fe"],[1,1,2,0,"Vasco da Gama"],
-    [1,2,3,0,"Bragantino"],[0,2,4,0,"Santos"],[1,1,2,1,"Tigre"],[2,0,1,0,"Lanús"]
-  ]},
-  {name:"Chilote del acierto", llaves:[
-    [2,1,1,1,"Boca Juniors"],[1,0,3,0,"Grêmio"],[2,0,0,1,"Santa Fe"],[1,1,2,1,"Vasco da Gama"],
-    [0,1,2,0,"Bragantino"],[1,1,4,0,"Santos"],[2,1,1,1,"Nacional"],[1,0,0,1,"Lanús"]
-  ]},
-  {name:"Tipster", llaves:[
-    [2,1,2,0,"O'Higgins"],[2,0,3,1,"Grêmio"],[1,0,2,0,"Caracas"],[1,2,2,0,"Vasco da Gama"],
-    [2,0,3,0,"Bragantino"],[0,1,3,0,"Santos"],[3,0,1,1,"Nacional"],[2,0,1,2,"Lanús"]
-  ]},
-  {name:"Tactico", llaves:[
-    [2,1,1,1,"Boca Juniors"],[2,1,2,0,"Grêmio"],[2,0,1,0,"Santa Fe"],[1,0,2,0,"Vasco da Gama"],
-    [1,1,2,1,"Bragantino"],[1,1,3,1,"Santos"],[2,1,1,1,"Nacional"],[2,0,1,0,"Lanús"]
-  ]},
-  {name:"Escribano", llaves:[
-    [1,1,2,1,"O'Higgins"],[1,0,2,0,"Grêmio"],[2,0,1,1,"Santa Fe"],[1,1,2,1,"Vasco da Gama"],
-    [1,1,2,1,"Bragantino"],[0,2,2,0,"Santos"],[1,1,1,0,"Tigre"],[2,0,1,1,"Lanús"]
-  ]}
-];
-function randomPassword(){
-  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let out="";
-  for(let i=0;i<6;i++) out+=chars[Math.floor(Math.random()*chars.length)];
-  return out;
-}
-function seedPreviaPredictions(){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
-  if(!confirm("Esto crea (o actualiza los pronósticos de) 11 jugadores predefinidos con sus apuestas de la Fase Previa de Sudamericana. Si un jugador ya existe, se mantiene su contraseña actual. ¿Continuar?")) return;
-  const results=[];
-  PRELOAD_PLAYERS.forEach(pl=>{
-    const key="user:"+slug(pl.name);
-    let existing=null;
-    const raw=lsGet(key);
-    if(raw){ try{ existing=JSON.parse(raw); }catch(e){} }
-    let password;
-    if(existing){
-      password=existing.password;
-    }else{
-      password=randomPassword();
-      lsSet(key,JSON.stringify({name:pl.name,password}));
-    }
-    results.push({name:pl.name,password,isNew:!existing});
-    const predKey="pred:CS:"+slug(pl.name);
-    let pred={displayName:pl.name,entries:{}};
-    const rawPred=lsGet(predKey);
-    if(rawPred){ try{ const p=JSON.parse(rawPred); if(p&&p.entries) pred=p; }catch(e){} }
-    pl.llaves.forEach((l,i)=>{
-      pred.entries["previa-"+i]={idaH:l[0],idaA:l[1],vueltaH:l[2],vueltaA:l[3],clasificado:l[4]};
-    });
-    pred.displayName=pl.name;
-    lsSet(predKey,JSON.stringify(pred));
-  });
-  STATE._seedResult=results;
-  toast("Jugadores y apuestas precargados");
-  renderTab();
-}
-
 /* ======================= GANADOR DE UNA LLAVE ======================= */
 function winnerOf(t,roundKey,seriesId){
   const s=(STATE.brackets[t][roundKey]||[]).find(x=>x.id===seriesId);
@@ -739,25 +655,6 @@ function scoreSeries(round,pred,act){
   out.clasOk=out.clas>0?1:0;
   return out;
 }
-function computeLeaderboard(t){
-  const rows=(STATE.allPreds[t]||[]).map(p=>{
-    let total=0,exact=0,clasOk=0,diffOk=0,semiFinalPts=0;
-    TOURNEYS[t].rounds.forEach(r=>{
-      (STATE.brackets[t][r.key]||[]).forEach(series=>{
-        const id=r.key+"-"+series.id;
-        const sc=scoreSeries(r,p.entries[id],(STATE.results[t]||{})[id]);
-        if(sc){
-          total+=sc.total; exact+=sc.exactCount; clasOk+=sc.clasOk; diffOk+=sc.diffCount;
-          if(r.key==="semifinal"||r.key==="final") semiFinalPts+=sc.total;
-        }
-      });
-    });
-    return {name:p.displayName||"(sin nombre)",total,exact,clasOk,diffOk,semiFinalPts};
-  });
-  rows.sort((a,b)=>b.total-a.total||b.exact-a.exact||b.clasOk-a.clasOk||b.semiFinalPts-a.semiFinalPts||b.diffOk-a.diffOk);
-  return rows;
-}
-
 /* Asigna el mismo puesto si dos filas empatan en TODOS los criterios de desempate
    (ranking "1,1,3,4..." en vez de "1,2,3,4..."). Se usa tanto en la Tabla principal
    como en la evolución por fase. */
@@ -774,35 +671,73 @@ function assignRanks(rows,tieKeys){
   return rows;
 }
 
-/* ¿Ya están cargados TODOS los resultados reales de esta fase (para las llaves que
-   tienen ambos equipos cargados)? Se usa para saber hasta qué fase mostrar en la
-   evolución por fase — solo se muestran fases 100% cerradas y resueltas. */
-function roundComplete(t,round){
-  const seriesList=(STATE.brackets[t][round.key]||[]).filter(s=>s.home&&s.away);
-  if(!seriesList.length) return false;
-  return seriesList.every(s=>{
-    const act=(STATE.results[t]||{})[round.key+"-"+s.id];
-    if(!act) return false;
-    if(round.vuelta) return act.idaH!=null&&act.idaA!=null&&act.vueltaH!=null&&act.vueltaA!=null&&!!act.clasificado;
-    return act.unicoH!=null&&act.unicoA!=null&&!!act.clasificado;
+
+/* =====================================================================
+   FASE DE GRUPOS — puntaje
+   Por cada grupo se pronostica el orden completo (1º, 2º, 3º y 4º):
+     · cada equipo que elegiste entre los 2 primeros y que efectivamente clasifica
+       (termina 1º o 2º, en cualquier orden): GROUP_PTS.qualify
+     · + GROUP_PTS.exactPos por CADA posición exacta acertada (1º, 2º, 3º o 4º)
+   Máximo por grupo: 2×5 + 4×3 = 22 pts (antes del multiplicador).
+   ===================================================================== */
+const GROUP_FIELDS=["first","second","third","fourth"];
+function groupTeams(g){ return (g.teams||[]).map(x=>(x||"").trim()).filter(Boolean); }
+/* Posiciones que se pronostican/cargan en un grupo (4, o menos si el grupo tiene menos equipos) */
+function groupFields(g){ return GROUP_FIELDS.slice(0,Math.min(4,Math.max(2,groupTeams(g).length))); }
+function groupResultComplete(g,act){ return !!act&&groupFields(g).every(f=>!!act[f]); }
+/* ¿Hay un mismo equipo repetido en dos posiciones del mismo grupo? */
+function hasDupPositions(obj){
+  const vals=GROUP_FIELDS.map(f=>((obj&&obj[f])||"").trim().toLowerCase()).filter(Boolean);
+  return new Set(vals).size!==vals.length;
+}
+function groupOrderText(obj,withHoles){
+  return GROUP_FIELDS.map((f,i)=>{
+    const v=obj&&obj[f];
+    return v?`${i+1}º ${v}`:(withHoles?`${i+1}º ?`:null);
+  }).filter(Boolean).join(" · ");
+}
+
+function scoreGroup(round,pred,act){
+  if(!pred||!act||!act.first||!act.second) return null;
+  const norm=s=>(s||"").trim().toLowerCase();
+  const real=GROUP_FIELDS.map(f=>norm(act[f]));
+  let pts=0,qual=0,pos=0;
+  GROUP_FIELDS.forEach((f,idx)=>{
+    const n=norm(pred[f]);
+    if(!n) return;
+    if(idx<2&&(real[0]===n||real[1]===n)){ pts+=GROUP_PTS.qualify; qual++; }   // clasificado acertado
+    if(real[idx]&&real[idx]===n){ pts+=GROUP_PTS.exactPos; pos++; }            // posición exacta
   });
+  return {total:pts*round.mult,qual,pos,exactCount:0,diffCount:0,clasOk:qual};
+}
+
+/* Puntaje de un jugador en UNA ronda (sirve para grupos y para eliminación directa) */
+function playerRoundScore(t,r,entries){
+  const out={total:0,exact:0,clasOk:0,diffOk:0};
+  const results=STATE.results[t]||{};
+  (STATE.brackets[t][r.key]||[]).forEach(item=>{
+    const id=r.key+"-"+item.id;
+    const sc=r.type==="grupos"?scoreGroup(r,(entries||{})[id],results[id]):scoreSeries(r,(entries||{})[id],results[id]);
+    if(sc){
+      out.total+=sc.total;
+      out.exact+=sc.exactCount||0;
+      out.clasOk+=sc.clasOk||0;
+      out.diffOk+=sc.diffCount||0;
+    }
+  });
+  return out;
 }
 
 /* Puntaje ACUMULADO de cada jugador considerando solo un subconjunto de rondas
-   (por ejemplo: "Previa" sola, o "Previa + Octavos" juntas). */
+   (por ejemplo: "Grupos" sola, o "Grupos + Octavos" juntas). */
 function computeCumulativeScores(t,roundsSubset){
   const preds=STATE.allPreds[t]||[];
   const rows=preds.map(p=>{
     let total=0,exact=0,clasOk=0,diffOk=0,semiFinalPts=0;
     roundsSubset.forEach(r=>{
-      (STATE.brackets[t][r.key]||[]).forEach(series=>{
-        const id=r.key+"-"+series.id;
-        const sc=scoreSeries(r,p.entries[id],(STATE.results[t]||{})[id]);
-        if(sc){
-          total+=sc.total; exact+=sc.exactCount; clasOk+=sc.clasOk; diffOk+=sc.diffCount;
-          if(r.key==="semifinal"||r.key==="final") semiFinalPts+=sc.total;
-        }
-      });
+      const s=playerRoundScore(t,r,p.entries);
+      total+=s.total; exact+=s.exact; clasOk+=s.clasOk; diffOk+=s.diffOk;
+      if(r.key==="semifinal"||r.key==="final") semiFinalPts+=s.total;
     });
     return {name:p.displayName||"(sin nombre)",total,exact,clasOk,diffOk,semiFinalPts};
   });
@@ -810,7 +745,29 @@ function computeCumulativeScores(t,roundsSubset){
   assignRanks(rows,["total","exact","clasOk","semiFinalPts","diffOk"]);
   return rows;
 }
+function computeLeaderboard(t){
+  return computeCumulativeScores(t,TOURNEYS[t].rounds);
+}
 
+/* ¿Ya están cargados TODOS los resultados reales de esta fase? (grupos: todas las posiciones de cada
+   grupo con equipos cargados; eliminación directa: ida, vuelta y clasificado de cada llave) */
+function roundComplete(t,round){
+  const results=STATE.results[t]||{};
+  const arr=STATE.brackets[t][round.key]||[];
+  if(round.type==="grupos"){
+    const groups=arr.filter(g=>groupTeams(g).length>=2);
+    if(!groups.length) return false;
+    return groups.every(g=>groupResultComplete(g,results[round.key+"-"+g.id]));
+  }
+  const seriesList=arr.filter(s=>s.home&&s.away);
+  if(!seriesList.length) return false;
+  return seriesList.every(s=>{
+    const act=results[round.key+"-"+s.id];
+    if(!act) return false;
+    if(round.vuelta) return act.idaH!=null&&act.idaA!=null&&act.vueltaH!=null&&act.vueltaA!=null&&!!act.clasificado;
+    return act.unicoH!=null&&act.unicoA!=null&&!!act.clasificado;
+  });
+}
 /* Progresión: para cada fase ya CERRADA (en orden), calcula el puesto acumulado
    de cada jugador considerando esa fase y todas las anteriores. Se detiene en la
    primera fase que todavía no está 100% resuelta (no tiene sentido "adelantar"
@@ -874,11 +831,12 @@ function render(){
   `;
   app.innerHTML=`
     <div class="hero">
-      <span class="eyebrow">Amigos · Temporada 2026</span>
-      <h1>Polla CONMEBOL 2026</h1>
-      <p class="sub">Pronósticos de Copa Libertadores y Copa Sudamericana entre amigos. Marcador de ida, marcador de vuelta y quién clasifica — cada ronda vale más que la anterior.</p>
+      <span class="eyebrow">Amigos · Temporada 2027</span>
+      <h1>Polla CONMEBOL 2027</h1>
+      <p class="sub">Edición 2027 de Copa Libertadores y Copa Sudamericana entre amigos, desde la fase de grupos: ordená las 4 posiciones de cada grupo y, en las llaves, marcador de ida, de vuelta y quién clasifica — cada ronda vale más que la anterior.</p>
     </div>
     <div class="ladder">
+      <div class="rung"><span class="name">Grupos</span><span class="mult">×1</span></div>
       <div class="rung"><span class="name">Octavos</span><span class="mult">×1</span></div>
       <div class="rung"><span class="name">Cuartos</span><span class="mult">×1.25</span></div>
       <div class="rung"><span class="name">Semifinal</span><span class="mult">×1.5</span></div>
@@ -887,8 +845,8 @@ function render(){
     ${identityHtml}
     ${fbBanner}
     <div class="tsel">
-      <button class="${t==="CL"?"on":""}" onclick="switchTourney('CL')">🏆 Libertadores<small>Final 28 nov · Montevideo</small></button>
-      <button class="${t==="CS"?"on":""}" onclick="switchTourney('CS')">🥈 Sudamericana<small>Final 21 nov · Barranquilla</small></button>
+      <button class="${t==="CL"?"on":""}" onclick="switchTourney('CL')">🏆 Libertadores<small>Edición 2027</small></button>
+      <button class="${t==="CS"?"on":""}" onclick="switchTourney('CS')">🥈 Sudamericana<small>Edición 2027</small></button>
     </div>
     <div class="tabs">
       ${TAB_KEYS.map(k=>tabBtn(k,k==="admin"?(STATE.isAdmin?"⚙ Admin ●":"⚙ Admin"):k.charAt(0).toUpperCase()+k.slice(1))).join("")}
@@ -915,20 +873,43 @@ function renderTab(){
   else if(STATE.tab==="admin") el.innerHTML=renderAdmin();
 }
 
+
 /* =====================================================================
-   TAB: CUADRO
+   TAB: CUADRO — fase de grupos (equipos a mano) + llaves de eliminación directa
    ===================================================================== */
+function groupCuadroCardHtml(g,admin){
+  const rows=[0,1,2,3].map(j=>{
+    const v=(g.teams&&g.teams[j])||"";
+    return admin
+      ? `<div class="row"><input class="gteam" data-group="${g.id}" data-slot="${j}" value="${esc(v)}" placeholder="Equipo ${j+1}"></div>`
+      : `<div class="row"><b>${esc(v)||"—"}</b></div>`;
+  }).join("");
+  return `<div class="series"><h4 class="gtitle">Grupo ${esc(g.name)}</h4>${rows}</div>`;
+}
+
 function renderCuadro(){
   const t=STATE.tournament, bracket=STATE.brackets[t], rounds=TOURNEYS[t].rounds, admin=STATE.isAdmin;
-  const cols=rounds.map(r=>{
-    const dateStr=r.vuelta?`Ida: ${r.dates.ida} · Vuelta: ${r.dates.vuelta}`:r.dates.unico;
+  const gr=rounds.find(r=>r.type==="grupos");
+  let groupsHtml="";
+  if(gr){
+    const gs=bracket[gr.key]||[];
+    const filled=gs.filter(g=>groupTeams(g).length>0).length;
+    groupsHtml=`<div class="card">
+      <h2>${esc(gr.label)} — ${TOURNEYS[t].label}</h2>
+      <div class="dates" style="font-size:11px;color:var(--gold-bright);font-family:var(--mono);margin-bottom:8px">${esc(dateLabel(gr))}</div>
+      ${filled===0?`<p class="hint">Todavía no se cargaron los grupos (el sorteo aún no se realizó). ${admin?"Cargá los 4 equipos de cada grupo apenas se sorteen y tocá «Guardar equipos».":"El administrador los cargará apenas se conozcan."}</p>`:""}
+      <div class="groups-grid">${gs.map(g=>groupCuadroCardHtml(g,admin)).join("")}</div>
+    </div>`;
+  }
+  const koRounds=rounds.filter(r=>r.type!=="grupos");
+  const cols=koRounds.map(r=>{
     const series=bracket[r.key].map(s=>{
       const hb=s.homeSeed!=null?` <span class="muted">#${s.homeSeed}</span>`:"";
       const ab=s.awaySeed!=null?` <span class="muted">#${s.awaySeed}</span>`:"";
       if(admin) return `<div class="series">
-        <div class="row"><input class="team" data-round="${r.key}" data-id="${s.id}" data-side="home" value="${esc(s.home)}" placeholder="Local en la ida">${hb}</div>
+        <div class="row"><input class="team" data-round="${r.key}" data-id="${s.id}" data-side="home" value="${esc(s.home)}" placeholder="Local en la ida"><input class="seedin" type="number" min="1" data-round="${r.key}" data-id="${s.id}" data-side="homeSeed" value="${s.homeSeed??''}" title="Seed" placeholder="#"></div>
         <div class="vs">vs (ida)</div>
-        <div class="row"><input class="team" data-round="${r.key}" data-id="${s.id}" data-side="away" value="${esc(s.away)}" placeholder="Visitante en la ida">${ab}</div>
+        <div class="row"><input class="team" data-round="${r.key}" data-id="${s.id}" data-side="away" value="${esc(s.away)}" placeholder="Visitante en la ida"><input class="seedin" type="number" min="1" data-round="${r.key}" data-id="${s.id}" data-side="awaySeed" value="${s.awaySeed??''}" title="Seed" placeholder="#"></div>
       </div>`;
       return `<div class="series">
         <div class="row"><b>${esc(s.home)||"—"}</b>${hb}</div>
@@ -936,35 +917,264 @@ function renderCuadro(){
         <div class="row"><b>${esc(s.away)||"—"}</b>${ab}</div>
       </div>`;
     }).join("");
-    return `<div class="bcol"><h3>${r.label}</h3><div class="dates">${dateStr}</div>${series}</div>`;
+    return `<div class="bcol"><h3>${esc(r.label)}</h3><div class="dates">${esc(dateLabel(r))}</div>${series}</div>`;
   }).join("");
   const adminNote=admin?"":`<div class="readonly-note">Solo el administrador puede editar el cuadro. Iniciá sesión en ⚙ Admin.</div>`;
   const csPreviaBtn=(t==="CS"&&admin)?`<button class="btn ghost" onclick="advancePreviaToOctavos()">Avanzar Fase Previa → Octavos</button>`:"";
   const editControls=admin?`
     <div class="btn-row">
       <button class="btn" onclick="saveCuadro()">Guardar equipos</button>
-      <button class="btn ghost" onclick="reseedOctavos()">🔄 Recargar Octavos oficiales</button>
       ${csPreviaBtn}
       <button class="btn ghost" onclick="advanceRound('octavos')">Avanzar Octavos → Cuartos</button>
       <button class="btn ghost" onclick="advanceRound('cuartos')">Avanzar Cuartos → Semifinal</button>
       <button class="btn ghost" onclick="advanceRound('semifinal')">Avanzar Semifinal → Final</button>
     </div>
-    <div class="btn-row"><button class="btn ghost" onclick="resetTourney()">⚠ Reiniciar torneo</button></div>`:"";
-  return `<div class="card">
-    <h2>Cuadro — ${TOURNEYS[t].label}</h2>
-    ${adminNote}
-    <p class="hint">#N = número de seed. El equipo con seed más alto juega de local en la ida.</p>
-    <div class="bracket-cols">${cols}</div>${editControls}</div>`;
+    <div class="btn-row"><button class="btn ghost" onclick="resetTourney()">⚠ Reiniciar torneo (equipos y resultados)</button></div>`:"";
+  return `${adminNote}${groupsHtml}
+    <div class="card">
+      <h2>Eliminación directa — ${TOURNEYS[t].label}</h2>
+      <p class="hint">#N = número de seed. El equipo con seed más alto juega de local en la ida. Las llaves se arman después de la fase de grupos (podés cargarlas a mano o pegar la tabla de seeds en la tarjeta de abajo).</p>
+      <div class="bracket-cols">${cols}</div>
+      ${editControls}
+    </div>
+    ${admin?renderKnockoutBuilderCard():""}`;
 }
+
 function saveCuadro(){
   if(!STATE.isAdmin){ toast("Solo el administrador puede editar el cuadro"); return; }
   const t=STATE.tournament, bracket=JSON.parse(JSON.stringify(STATE.brackets[t]));
-  document.querySelectorAll("#tabContent input.team").forEach(inp=>{
-    const r=inp.dataset.round,id=+inp.dataset.id,side=inp.dataset.side;
-    const item=bracket[r].find(x=>x.id===id);
-    if(item) item[side]=inp.value.trim();
+  document.querySelectorAll("#tabContent input.team").forEach(i=>{
+    const r=i.dataset.round,id=+i.dataset.id,side=i.dataset.side;
+    const item=(bracket[r]||[]).find(x=>x.id===id);
+    if(item) item[side]=i.value.trim();
   });
+  document.querySelectorAll("#tabContent input.seedin").forEach(i=>{
+    const r=i.dataset.round,id=+i.dataset.id,side=i.dataset.side;
+    const item=(bracket[r]||[]).find(x=>x.id===id);
+    if(item) item[side]=i.value===""?null:parseInt(i.value,10);
+  });
+  document.querySelectorAll("#tabContent input.gteam").forEach(i=>{
+    const g=(bracket.grupos||[]).find(x=>x.id===+i.dataset.group);
+    if(g){ g.teams=g.teams||["","","",""]; g.teams[+i.dataset.slot]=i.value.trim(); }
+  });
+  // un mismo equipo no puede estar dos veces en el mismo grupo
+  const dupGroups=[];
+  (bracket.grupos||[]).forEach(g=>{
+    const names=groupTeams(g).map(n=>n.toLowerCase());
+    if(new Set(names).size!==names.length) dupGroups.push(g.name);
+  });
+  if(dupGroups.length){ toast("Hay equipos repetidos en el grupo "+dupGroups.join(", ")+" — corregilo antes de guardar"); return; }
   saveBracket(t,bracket); toast("Equipos guardados"); renderTab();
+}
+
+/* ---------- Armado de llaves desde la tabla de seeds (pegando texto) ---------- */
+function parseSeedTable(text){
+  const map={};
+  (text||"").split(/\r?\n/).forEach(line=>{
+    const m=line.match(/^\s*(\d+)\s*[.\-–:)]?\s+(.+?)\s*$/);
+    if(m) map[+m[1]]=m[2].trim();
+  });
+  return map;
+}
+function parsePairs(text){
+  const out=[];
+  (text||"").split(/\r?\n/).forEach(line=>{
+    const m=line.match(/(\d+)\s*(?:vs\.?|v|x|-|–)\s*(\d+)/i);
+    if(!m) return;
+    const f=line.match(/contra\s*(\d+)/i);
+    out.push({a:+m[1],b:+m[2],face:f?+f[1]:null});
+  });
+  return out;
+}
+function renderKnockoutBuilderCard(){
+  const t=STATE.tournament;
+  const isCL=t==="CL";
+  const seedsPh="1 Equipo A&#10;2 Equipo B&#10;3 Equipo C&#10;…";
+  const pairsPh=isCL?"4 vs 14&#10;7 vs 9&#10;1 vs 12&#10;…":"12 vs 21 (ganador en ⅛ contra 8)&#10;9 vs 24 (ganador en ⅛ contra 5)&#10;…";
+  const ta=`style="width:100%;padding:8px 10px;border-radius:7px;background:var(--ink);border:1px solid var(--line);color:var(--chalk);font-family:var(--mono);font-size:13px;"`;
+  return `<div class="card">
+    <h2>🧩 Armar llaves de eliminación directa — ${TOURNEYS[t].label}</h2>
+    <p class="hint">Cuando termine la fase de grupos y la CONMEBOL publique la tabla de seeds, pegala acá (una línea por equipo: número y nombre) junto con los cruces (por ejemplo «4 vs 14»). ${isCL?"Se arman los <b>Octavos de Final</b>.":"Se arma la <b>Fase Previa</b> (indicá en cada línea contra qué seed de 1 a 8 juega el ganador, por ejemplo «12 vs 21 (ganador en ⅛ contra 8)») y el lado fijo de los Octavos."} El equipo con el número más alto juega de local en la ida. Reemplaza las llaves que ya hubiera cargadas en esa ronda.</p>
+    <div class="field-group" style="margin-bottom:8px"><span>Tabla de seeds</span><textarea id="kbSeeds" rows="8" placeholder="${seedsPh}" ${ta}></textarea></div>
+    <div class="field-group" style="margin-bottom:8px"><span>Cruces</span><textarea id="kbPairs" rows="6" placeholder="${pairsPh}" ${ta}></textarea></div>
+    <div class="btn-row"><button class="btn" onclick="buildKnockoutFromText()">Generar llaves</button></div>
+  </div>`;
+}
+function buildKnockoutFromText(){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  const t=STATE.tournament;
+  const seeds=parseSeedTable(document.getElementById("kbSeeds").value);
+  const pairs=parsePairs(document.getElementById("kbPairs").value);
+  if(!Object.keys(seeds).length){ toast("No pude leer la tabla de seeds"); return; }
+  if(!pairs.length){ toast("No pude leer ningún cruce (formato: «4 vs 14»)"); return; }
+  const firstKey=t==="CL"?"octavos":"previa";
+  const round=TOURNEYS[t].rounds.find(r=>r.key===firstKey);
+  if(pairs.length>round.n){ toast(`Hay más cruces (${pairs.length}) que llaves disponibles (${round.n})`); return; }
+  const used=new Set(), dup=new Set(), missing=new Set();
+  pairs.forEach(p=>[p.a,p.b].forEach(n=>{ if(used.has(n)) dup.add(n); used.add(n); if(!seeds[n]) missing.add(n); }));
+  if(missing.size){ toast("Faltan en la tabla de seeds los números: "+Array.from(missing).join(", ")); return; }
+  if(dup.size){ toast("Hay seeds repetidos en los cruces: "+Array.from(dup).join(", ")); return; }
+  if(t==="CS"){
+    const noFace=pairs.filter(p=>!p.face);
+    if(noFace.length){ toast("Cada cruce de la Fase Previa debe indicar contra qué seed juega el ganador (ej: «(ganador en ⅛ contra 8)»)"); return; }
+    const badFace=pairs.filter(p=>!seeds[p.face]);
+    if(badFace.length){ toast("Falta en la tabla de seeds el número "+badFace[0].face+" (clasificado directo a Octavos)"); return; }
+  }
+  if(!confirm(`Esto reemplaza las llaves actuales de ${t==="CL"?"Octavos":"la Fase Previa y el lado fijo de Octavos"} de ${TOURNEYS[t].label}. ¿Continuar?`)) return;
+  const bracket=STATE.brackets[t];
+  bracket[firstKey]=Array.from({length:round.n},(_,i)=>{
+    const p=pairs[i];
+    if(!p) return emptySeries(i);
+    const hi=Math.max(p.a,p.b), lo=Math.min(p.a,p.b);   // el seed más alto juega de local en la ida
+    return {id:i,home:seeds[hi],away:seeds[lo],homeSeed:hi,awaySeed:lo,faceSeed:p.face||null};
+  });
+  if(t==="CS"){
+    const octRound=TOURNEYS.CS.rounds.find(r=>r.key==="octavos");
+    bracket.octavos=Array.from({length:octRound.n},(_,i)=>{
+      const p=pairs[i];
+      if(!p) return emptySeries(i);
+      return {id:i,home:"",away:seeds[p.face],homeSeed:null,awaySeed:p.face,faceSeed:null};
+    });
+  }
+  saveBracket(STATE.tournament,bracket);
+  toast("Llaves generadas");
+  renderTab();
+}
+
+function advancePreviaToOctavos(){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede avanzar el cuadro"); return; }
+  const t="CS", bracket=STATE.brackets[t]; let missing=0;
+  (bracket.previa||[]).forEach(s=>{
+    if(!s.home||!s.away) return;
+    const w=winnerOf(t,"previa",s.id);
+    if(!w||s.faceSeed==null){ missing++; return; }
+    const idx=bracket.octavos.findIndex(o=>o.awaySeed===s.faceSeed);
+    if(idx<0){ missing++; return; }
+    bracket.octavos[idx].home=w.name; bracket.octavos[idx].homeSeed=w.seed;
+  });
+  if(missing) toast(`Faltan resultados o datos de ${missing} llave(s) de la Fase Previa`);
+  saveBracket(t,bracket); toast("Octavos actualizado con los clasificados de la Fase Previa"); renderTab();
+}
+function resetTourney(){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede reiniciar el torneo"); return; }
+  if(!confirm("Esto borra todos los equipos (grupos y llaves) y resultados de este torneo. ¿Continuar?")) return;
+  const t=STATE.tournament;
+  saveBracket(t,defaultBracket(t)); saveResults(t,{}); toast("Torneo reiniciado"); renderTab();
+}
+
+/* =====================================================================
+   TAB: PRONOSTICAR
+   ===================================================================== */
+const POS_LABELS={first:"🥇 1º del grupo",second:"🥈 2º del grupo",third:"🥉 3º del grupo",fourth:"4º del grupo"};
+function groupPredCardHtml(t,r,g,myPred,results){
+  const id=r.key+"-"+g.id, act=results[id]||{}, pred=myPred.entries[id]||{};
+  const teams=groupTeams(g);
+  const locked=isRoundLocked(t,r)||groupResultComplete(g,act);
+  const mk=field=>{
+    const opts=`<option value="">— elegir —</option>`+teams.map(n=>`<option value="${esc(n)}" ${pred[field]===n?"selected":""}>${esc(n)}</option>`).join("");
+    return `<div class="leg"><span class="leg-label">${POS_LABELS[field]}</span><select class="clas pinp" data-id="${id}" data-field="${field}" ${locked?"disabled":""}>${opts}</select></div>`;
+  };
+  const sc=scoreGroup(r,pred,act);
+  const real=act.first?`<div class="muted" style="font-size:12px;margin-top:4px">Real: ${esc(groupOrderText(act,false))}</div>`:"";
+  let pill="";
+  if(sc) pill=`<div class="points-pill">${sc.total.toFixed(2)} pts · ${sc.qual} clasificado(s) acertado(s) · ${sc.pos} posición(es) exacta(s)</div>`;
+  else if(locked) pill=`<div class="points-pill">🔒 ${roundStatusLabel(t,r)}</div>`;
+  return `<div class="matchup ${locked?"locked":""}">
+    <div class="match-header"><div class="match-title">Grupo ${esc(g.name)}</div><div class="muted" style="font-size:12px">${teams.map(n=>esc(n)).join(" · ")}</div></div>
+    ${groupFields(g).map(mk).join("")}${real}${pill}
+  </div>`;
+}
+
+function renderPronosticar(){
+  if(!STATE.loggedIn) return `<div class="card"><h2>Antes de pronosticar</h2><p class="hint">Registrate o iniciá sesión con tu nombre y contraseña arriba para cargar tus predicciones.</p></div>`;
+  const t=STATE.tournament, bracket=STATE.brackets[t], results=STATE.results[t]||{};
+  const myPred=loadMyPrediction(t,STATE.me);
+  STATE._myPred=myPred;
+  let any=false;
+  let html=`<div class="card"><h2>Tus pronósticos — ${TOURNEYS[t].label}</h2><p class="hint">Fase de grupos: ordená las 4 posiciones de cada grupo (1º a 4º). Eliminación directa: marcador de ida, de vuelta y quién clasifica (el equipo con seed más alto juega de local en la ida). Apenas arranca la fase —o se carga el resultado real— ese pronóstico se bloquea.</p></div>`;
+  TOURNEYS[t].rounds.forEach(r=>{
+    if(r.type==="grupos"){
+      const gs=(bracket[r.key]||[]).filter(g=>groupTeams(g).length>=2);
+      if(!gs.length) return;
+      any=true;
+      html+=`<div class="card"><h2>${esc(r.label)}</h2>${gs.map(g=>groupPredCardHtml(t,r,g,myPred,results)).join("")}</div>`;
+      return;
+    }
+    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
+    if(!seriesList.length) return;
+    any=true;
+    const cards=seriesList.map(s=>seriesPredCardHtml(t,r,s,myPred,results)).join("");
+    html+=`<div class="card"><h2>${esc(r.label)}</h2>${cards}</div>`;
+  });
+  if(!any) html+=`<div class="empty">Todavía no hay equipos cargados. Apenas se realice el sorteo, el administrador carga los grupos y podés empezar a pronosticar.</div>`;
+  else html+=`<div class="btn-row"><button class="btn" onclick="saveMyPreds()">Guardar mis pronósticos</button></div>`;
+  return html;
+}
+function saveMyPreds(){
+  if(!STATE.loggedIn){ toast("Iniciá sesión primero"); return; }
+  const t=STATE.tournament, myPred=STATE._myPred||{displayName:STATE.me,entries:{}};
+  myPred.displayName=STATE.me;
+  document.querySelectorAll("#tabContent .pinp").forEach(i=>{
+    const id=i.dataset.id, field=i.dataset.field;
+    if(i.disabled) return;
+    if(!myPred.entries[id]) myPred.entries[id]={};
+    if(i.tagName==="SELECT") myPred.entries[id][field]=i.value||null;
+    else myPred.entries[id][field]=i.value===""?null:parseInt(i.value,10);
+  });
+  const dup=Object.keys(myPred.entries).filter(id=>id.indexOf("grupos-")===0&&hasDupPositions(myPred.entries[id]));
+  if(dup.length){ toast("En algún grupo repetiste un equipo en dos posiciones — corregilo antes de guardar"); return; }
+  saveMyPrediction(t,STATE.me,myPred); toast("Pronósticos guardados"); renderTab();
+}
+
+/* =====================================================================
+   TAB: RESULTADOS (admin)
+   ===================================================================== */
+function groupResultCardHtml(t,r,g,results){
+  const id=r.key+"-"+g.id, act=results[id]||{};
+  const teams=groupTeams(g);
+  const mk=(field,label)=>`<div class="leg"><span class="leg-label">${label}</span><select class="clas rinp" data-id="${id}" data-field="${field}"><option value="">— elegir —</option>${teams.map(n=>`<option value="${esc(n)}" ${act[field]===n?"selected":""}>${esc(n)}</option>`).join("")}</select></div>`;
+  const labels={first:"🥇 1º",second:"🥈 2º",third:"🥉 3º",fourth:"4º"};
+  return `<div class="matchup">
+    <div class="match-header"><div class="match-title">Grupo ${esc(g.name)}</div><div class="muted" style="font-size:12px">${teams.map(n=>esc(n)).join(" · ")}</div></div>
+    ${groupFields(g).map(f=>mk(f,labels[f])).join("")}
+  </div>`;
+}
+function renderResultados(){
+  const t=STATE.tournament;
+  if(!STATE.isAdmin) return `<div class="card"><h2>Resultados — ${TOURNEYS[t].label}</h2><div class="readonly-note">Solo el administrador puede cargar resultados. Iniciá sesión en ⚙ Admin.</div></div>`;
+  const bracket=STATE.brackets[t], results=STATE.results[t]||{};
+  let any=false;
+  let html=`<div class="card"><h2>Cargar resultados — ${TOURNEYS[t].label}</h2><p class="hint">Fase de grupos: cuando el grupo termina, cargá las 4 posiciones finales (1º a 4º). Eliminación directa: marcador de cada partido y clasificado. Al guardar se recalcula la tabla.</p></div>`;
+  TOURNEYS[t].rounds.forEach(r=>{
+    if(r.type==="grupos"){
+      const gs=(bracket[r.key]||[]).filter(g=>groupTeams(g).length>=2);
+      if(!gs.length) return;
+      any=true;
+      html+=`<div class="card"><h2>${esc(r.label)}</h2>${gs.map(g=>groupResultCardHtml(t,r,g,results)).join("")}</div>`;
+      return;
+    }
+    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
+    if(!seriesList.length) return;
+    any=true;
+    html+=`<div class="card"><h2>${esc(r.label)}</h2>${seriesList.map(s=>seriesResultCardHtml(t,r,s,results)).join("")}</div>`;
+  });
+  if(!any) html+=`<div class="empty">Todavía no hay grupos ni llaves con equipos cargados.</div>`;
+  else html+=`<div class="btn-row"><button class="btn" onclick="saveResultsForm()">Guardar resultados</button></div>`;
+  return html;
+}
+function saveResultsForm(){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede cargar resultados"); return; }
+  const t=STATE.tournament, results=JSON.parse(JSON.stringify(STATE.results[t]||{}));
+  document.querySelectorAll("#tabContent .rinp").forEach(i=>{
+    const id=i.dataset.id, field=i.dataset.field;
+    if(!results[id]) results[id]={};
+    if(i.type==="checkbox") results[id][field]=i.checked;
+    else if(i.tagName==="SELECT") results[id][field]=i.value||null;
+    else results[id][field]=i.value===""?null:parseInt(i.value,10);
+  });
+  const dup=Object.keys(results).filter(id=>id.indexOf("grupos-")===0&&hasDupPositions(results[id]));
+  if(dup.length){ toast("En algún grupo repetiste un equipo en dos posiciones — corregilo antes de guardar"); return; }
+  saveResults(t,results); toast("Resultados guardados"); renderTab();
 }
 const NEXT_ROUND={previa:"octavos",octavos:"cuartos",cuartos:"semifinal",semifinal:"final"};
 function advanceRound(fromKey){
@@ -984,54 +1194,7 @@ function advanceRound(fromKey){
   if(missing) toast(`Faltan resultados de ${missing} llave(s)`);
   saveBracket(t,bracket); toast("Cuadro actualizado"); renderTab();
 }
-function advancePreviaToOctavos(){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede avanzar el cuadro"); return; }
-  const t="CS", bracket=STATE.brackets[t]; let missing=0;
-  CS_PREVIA_FACES.forEach((topSeed,i)=>{
-    const w=winnerOf(t,"previa",i);
-    if(!w){ missing++; return; }
-    const idx=bracket.octavos.findIndex(s=>s.awaySeed===topSeed);
-    if(idx>=0){ bracket.octavos[idx].home=w.name; bracket.octavos[idx].homeSeed=w.seed; }
-  });
-  if(missing) toast(`Faltan resultados de ${missing} llave(s) de Fase Previa`);
-  saveBracket(t,bracket); toast("Octavos actualizado"); renderTab();
-}
-function reseedOctavos(){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
-  const t=STATE.tournament, bracket=STATE.brackets[t];
-  if(t==="CL"){
-    buildSeedSeries(CL_OCTAVOS_PAIRS,CL_SEEDS).forEach((s,i)=>{ bracket.octavos[i]={id:i,...s}; });
-  }else{
-    buildSeedSeries(CS_PREVIA_PAIRS,CS_SEEDS).forEach((s,i)=>{ bracket.previa[i]={id:i,...s}; });
-    CS_PREVIA_FACES.forEach((topSeed,i)=>{ bracket.octavos[i]={id:i,home:"",away:CS_SEEDS[topSeed],homeSeed:null,awaySeed:topSeed}; });
-  }
-  saveBracket(t,bracket); toast("Octavos recargado con equipos oficiales"); renderTab();
-}
-function resetTourney(){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede reiniciar el torneo"); return; }
-  if(!confirm("Esto borra todos los equipos y resultados de este torneo. ¿Continuar?")) return;
-  const t=STATE.tournament;
-  saveBracket(t,defaultBracket(t)); saveResults(t,{}); toast("Torneo reiniciado"); renderTab();
-}
-
-/* =====================================================================
-   TAB: PRONOSTICAR
-   Muestra para cada llave:
-     IDA:    equipo home (seed alto) vs equipo away (seed bajo)
-     VUELTA: equipo away (seed bajo) vs equipo home (seed alto)
-   ===================================================================== */
-function renderPronosticar(){
-  if(!STATE.loggedIn) return `<div class="card"><h2>Antes de pronosticar</h2><p class="hint">Registrate o iniciá sesión con tu nombre y contraseña arriba para cargar tus predicciones.</p></div>`;
-  const t=STATE.tournament, bracket=STATE.brackets[t], results=STATE.results[t]||{};
-  const myPred=loadMyPrediction(t,STATE.me);
-  STATE._myPred=myPred;
-  let anySeries=false;
-  let html=`<div class="card"><h2>Tus pronósticos — ${TOURNEYS[t].label}</h2><p class="hint">El equipo con seed más alto juega de local en la ida y de visitante en la vuelta. Apenas se carga el resultado real de un partido, ese partido queda bloqueado y te suma los puntos — no hace falta esperar a que termine toda la llave.</p></div>`;
-  TOURNEYS[t].rounds.forEach(r=>{
-    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
-    if(!seriesList.length) return;
-    anySeries=true;
-    const cards=seriesList.map(s=>{
+function seriesPredCardHtml(t,r,s,myPred,results){
       const id=r.key+"-"+s.id, act=results[id]||{}, pred=myPred.entries[id]||{};
       const phaseLockedNow=isRoundLocked(t,r);
       const idaLocked=phaseLockedNow||act.idaH!=null||act.unicoH!=null;
@@ -1103,41 +1266,8 @@ function renderPronosticar(){
         </div>
         ${pointsPill}
       </div>`;
-    }).join("");
-    html+=`<div class="card"><h2>${r.label}</h2>${cards}</div>`;
-  });
-  if(!anySeries) html+=`<div class="empty">Todavía no hay equipos cargados en el cuadro.</div>`;
-  else html+=`<div class="btn-row"><button class="btn" onclick="saveMyPreds()">Guardar mis pronósticos</button></div>`;
-  return html;
 }
-function saveMyPreds(){
-  if(!STATE.loggedIn){ toast("Iniciá sesión primero"); return; }
-  const t=STATE.tournament, myPred=STATE._myPred||{displayName:STATE.me,entries:{}};
-  myPred.displayName=STATE.me;
-  document.querySelectorAll("#tabContent .pinp").forEach(inp=>{
-    const id=inp.dataset.id, field=inp.dataset.field;
-    if(!myPred.entries[id]) myPred.entries[id]={};
-    if(inp.tagName==="SELECT") myPred.entries[id][field]=inp.value||null;
-    else myPred.entries[id][field]=inp.value===""?null:parseInt(inp.value,10);
-  });
-  saveMyPrediction(t,STATE.me,myPred); toast("Pronósticos guardados"); renderTab();
-}
-
-/* =====================================================================
-   TAB: RESULTADOS
-   También muestra ida/vuelta con la localía correcta.
-   ===================================================================== */
-function renderResultados(){
-  const t=STATE.tournament;
-  if(!STATE.isAdmin) return `<div class="card"><h2>Resultados — ${TOURNEYS[t].label}</h2><div class="readonly-note">Solo el administrador puede cargar resultados. Iniciá sesión en ⚙ Admin.</div></div>`;
-  const bracket=STATE.brackets[t], results=STATE.results[t]||{};
-  let anySeries=false;
-  let html=`<div class="card"><h2>Cargar resultados — ${TOURNEYS[t].label}</h2><p class="hint">Al guardar se recalcula la tabla de posiciones automáticamente.</p></div>`;
-  TOURNEYS[t].rounds.forEach(r=>{
-    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
-    if(!seriesList.length) return;
-    anySeries=true;
-    const cards=seriesList.map(s=>{
+function seriesResultCardHtml(t,r,s,results){
       const id=r.key+"-"+s.id, act=results[id]||{};
       const opts=`<option value="">— elegir —</option><option value="${esc(s.home)}" ${act.clasificado===s.home?"selected":""}>${esc(s.home)}</option><option value="${esc(s.away)}" ${act.clasificado===s.away?"selected":""}>${esc(s.away)}</option>`;
       let legsHtml="";
@@ -1183,29 +1313,10 @@ function renderResultados(){
         </div>
         <label class="penales"><input type="checkbox" class="rinp" data-id="${id}" data-field="penales" ${act.penales?"checked":""}> Se definió por penales / alargue</label>
       </div>`;
-    }).join("");
-    html+=`<div class="card"><h2>${r.label}</h2>${cards}</div>`;
-  });
-  if(!anySeries) html+=`<div class="empty">No hay llaves con ambos equipos cargados.</div>`;
-  else html+=`<div class="btn-row"><button class="btn" onclick="saveResultsForm()">Guardar resultados</button></div>`;
-  return html;
-}
-function saveResultsForm(){
-  if(!STATE.isAdmin){ toast("Solo el administrador puede cargar resultados"); return; }
-  const t=STATE.tournament, results=JSON.parse(JSON.stringify(STATE.results[t]||{}));
-  document.querySelectorAll("#tabContent .rinp").forEach(inp=>{
-    const id=inp.dataset.id, field=inp.dataset.field;
-    if(!results[id]) results[id]={};
-    if(inp.type==="checkbox") results[id][field]=inp.checked;
-    else if(inp.tagName==="SELECT") results[id][field]=inp.value||null;
-    else results[id][field]=inp.value===""?null:parseInt(inp.value,10);
-  });
-  saveResults(t,results); toast("Resultados guardados"); renderTab();
 }
 
-/* =====================================================================
-   TAB: ADMIN
-   ===================================================================== */
+/* ===================================================================== */
+/* TAB: ADMIN */
 function renderAdmin(){
   if(!STATE.isAdmin){
     const hasPass=!!lsGet("adminPassword");
@@ -1261,7 +1372,7 @@ function renderAdmin(){
         <button class="btn" onclick="adminRenameUser()">Renombrar</button>
       </div>
     </div>
-    ${renderSeedCard()}
+    ${renderCalendarCard()}
     ${renderAdminUserList()}
     ${renderAllPredictionsCard()}
     ${renderRawSearchCard()}
@@ -1269,21 +1380,6 @@ function renderAdmin(){
     ${renderAdminConsolidated()}
     ${tournamentBlock("CL")}
     ${tournamentBlock("CS")}`;
-}
-function renderSeedCard(){
-  const seedTable=STATE._seedResult ? `
-    <div style="overflow-x:auto;margin-top:10px">
-      <table><thead><tr><th>Jugador</th><th>Contraseña</th><th>Estado</th></tr></thead>
-      <tbody>${STATE._seedResult.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="muted" style="font-family:var(--mono)">${esc(r.password)}</td><td class="muted">${r.isNew?"🆕 cuenta creada":"ya existía (contraseña sin cambios)"}</td></tr>`).join("")}</tbody></table>
-    </div>
-    <p class="hint" style="margin-top:8px">Copiá esta tabla y enviale a cada jugador su nombre y contraseña por el medio que prefieras (WhatsApp, etc). Esta tabla no vuelve a mostrarse sola — si la cerrás, para recuperar una contraseña usá "Restablecer contraseña de un participante".</p>
-  ` : "";
-  return `<div class="card">
-    <h2>Precargar jugadores y apuestas (Fase Previa — Sudamericana)</h2>
-    <p class="hint">Como la competencia ya arrancó, esto crea de una vez a los 11 jugadores predefinidos con sus apuestas ya cargadas para las 8 llaves de la Fase Previa de Sudamericana, y genera una contraseña para cada uno (si ya existían, no se les cambia la contraseña).</p>
-    <button class="btn" onclick="seedPreviaPredictions()">Precargar jugadores y apuestas</button>
-    ${seedTable}
-  </div>`;
 }
 function renderAdminUserList(){
   const users=allUsersList();
@@ -1340,57 +1436,99 @@ function renderAllPredictionsCard(){
     ${rows}
   </div>`;
 }
-/* Búsqueda cruda: revisa TODAS las llaves guardadas (cuentas, pronósticos, sesión, cuadro,
-   resultados, lo que sea) buscando coincidencias por texto, tanto en el nombre de la llave
-   como en su contenido. Es el último recurso si algo sigue sin aparecer en ningún otro lado. */
-function adminSearchRaw(){
-  const q=(document.getElementById("rawSearchInput").value||"").trim().toLowerCase();
-  if(!q){ toast("Escribí un nombre o parte de un texto para buscar"); return; }
-  const allKeys=new Set();
-  Object.keys(CACHE).forEach(k=>allKeys.add(k));
-  rawLsKeys("").forEach(k=>allKeys.add(k));
-  const matches=[];
-  allKeys.forEach(k=>{
-    const val=lsGet(k)||"";
-    if(k.toLowerCase().includes(q)||val.toLowerCase().includes(q)) matches.push({key:k,value:val});
+
+/* =====================================================================
+   ADMIN — calendario editable
+   ===================================================================== */
+function renderCalendarCard(){
+  const t=STATE.tournament;
+  const rows=TOURNEYS[t].rounds.map(r=>{
+    let fields="";
+    if(r.type==="grupos"){
+      fields=`<div class="field-group"><span>Fechas (texto visible)</span><input class="calin" data-round="${r.key}" data-f="text" value="${esc(r.dates.text||"")}" ${inp("min-width:260px")}></div>`;
+    }else if(r.vuelta){
+      fields=`<div class="field-group"><span>Ida (texto)</span><input class="calin" data-round="${r.key}" data-f="ida" value="${esc(r.dates.ida||"")}" ${inp("min-width:170px")}></div>
+              <div class="field-group"><span>Vuelta (texto)</span><input class="calin" data-round="${r.key}" data-f="vuelta" value="${esc(r.dates.vuelta||"")}" ${inp("min-width:170px")}></div>`;
+    }else{
+      fields=`<div class="field-group"><span>Partido único (texto)</span><input class="calin" data-round="${r.key}" data-f="unico" value="${esc(r.dates.unico||"")}" ${inp("min-width:260px")}></div>`;
+    }
+    return `<div class="phase-row" style="align-items:flex-end">
+      <div class="pname">${esc(r.label)}</div>
+      <div class="field-group"><span>Primer partido (cierra las apuestas)</span><input type="date" class="calin" data-round="${r.key}" data-f="startDate" value="${esc(r.startDate||"")}" ${inp("min-width:150px")}></div>
+      ${fields}
+    </div>`;
+  }).join("");
+  return `<div class="card">
+    <h2>📅 Calendario — ${TOURNEYS[t].label}</h2>
+    <p class="hint">Fechas precargadas según el calendario CONMEBOL 2027 publicado; ajustalas cuando la CONMEBOL confirme los días exactos o la sede de la final. La fecha del «primer partido» es la que cierra automáticamente las apuestas de esa fase (si la dejás vacía, la fase no se cierra sola y la controlás a mano más abajo con Abrir/Cerrar).</p>
+    ${rows}
+    <div class="btn-row">
+      <button class="btn" onclick="saveCalendar()">Guardar calendario</button>
+      <button class="btn ghost" onclick="resetCalendar()">Restaurar fechas por defecto</button>
+    </div>
+  </div>`;
+}
+function saveCalendar(){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  const t=STATE.tournament, ov={};
+  document.querySelectorAll("#tabContent .calin").forEach(el=>{
+    const rk=el.dataset.round, f=el.dataset.f;
+    ov[rk]=ov[rk]||{};
+    ov[rk][f]=el.value.trim();
   });
-  STATE._rawSearch={q,matches};
+  lsSet("calendar:"+t,JSON.stringify(ov));
+  applyCalendar(t);
+  toast("Calendario guardado");
   renderTab();
 }
-function adminDeleteRawKey(key){
+function resetCalendar(){
   if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
-  if(!confirm(`¿Eliminar la llave "${key}" de la base de datos? Esto puede afectar cualquier parte de la app que dependa de ella. No se puede deshacer.`)) return;
-  lsDel(key);
-  toast(`"${key}" eliminada`);
-  if(STATE._rawSearch) STATE._rawSearch.matches=STATE._rawSearch.matches.filter(m=>m.key!==key);
-  render();
+  if(!confirm("¿Volver a las fechas por defecto de este torneo?")) return;
+  const t=STATE.tournament;
+  lsDel("calendar:"+t);
+  applyCalendar(t);
+  toast("Fechas restauradas");
+  renderTab();
 }
-function renderRawSearchCard(){
-  const r=STATE._rawSearch;
-  let resultsHtml="";
-  if(r){
-    if(!r.matches.length){
-      resultsHtml=`<p class="hint">Sin coincidencias para "${esc(r.q)}".</p>`;
-    }else{
-      resultsHtml=r.matches.map(m=>{
-        const preview=m.value.length>140?m.value.slice(0,140)+"…":m.value;
-        return `<div class="phase-row">
-          <div class="pname" style="font-family:var(--mono);font-size:12.5px">${esc(m.key)}</div>
-          <div class="pstatus" style="font-family:var(--mono);font-size:11px">${esc(preview)}</div>
-          <button class="btn ghost" onclick="adminDeleteRawKey('${m.key.replace(/'/g,"\\'")}')">🗑 Eliminar</button>
-        </div>`;
-      }).join("");
-    }
-  }
-  return `<div class="card">
-    <h2>🔧 Búsqueda avanzada (cualquier rastro en la base)</h2>
-    <p class="hint">Último recurso: busca por texto en TODAS las llaves guardadas (cuentas, pronósticos, cuadro, resultados, sesión) y su contenido — no solo pronósticos. Útil si algo quedó guardado de una forma inesperada y no aparece en ninguna otra lista de esta pestaña.</p>
-    <div class="btn-row" style="align-items:flex-end">
-      <div class="field-group"><span>Buscar</span><input id="rawSearchInput" type="text" placeholder="Ej: Sergio" ${inp("min-width:200px")}></div>
-      <button class="btn" onclick="adminSearchRaw()">Buscar</button>
-    </div>
-    ${resultsHtml}
-  </div>`;
+
+/* =====================================================================
+   ADMIN — editar apuestas de un jugador (sin restricciones)
+   ===================================================================== */
+function saveUserPredsAsAdmin(name){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  if(!name){ toast("Elegí un jugador"); return; }
+  const t=STATE.tournament;
+  const pred=loadMyPrediction(t,name);
+  pred.displayName=name;
+  document.querySelectorAll("#tabContent .ainp").forEach(i=>{
+    const id=i.dataset.id, field=i.dataset.field;
+    if(!pred.entries[id]) pred.entries[id]={};
+    if(i.tagName==="SELECT") pred.entries[id][field]=i.value||null;
+    else pred.entries[id][field]=i.value===""?null:parseInt(i.value,10);
+  });
+  const dup=Object.keys(pred.entries).filter(id=>id.indexOf("grupos-")===0&&hasDupPositions(pred.entries[id]));
+  if(dup.length){ toast("En algún grupo quedó un equipo repetido en dos posiciones — corregilo antes de guardar"); return; }
+  saveMyPrediction(t,name,pred);
+  toast(`Pronósticos de "${name}" actualizados`);
+  renderTab();
+}
+function seriesEditCardHtml(r,s,p){
+  const id=r.key+"-"+s.id;
+  const opts=`<option value="">— elegir —</option><option value="${esc(s.home)}" ${p.clasificado===s.home?"selected":""}>${esc(s.home)}</option><option value="${esc(s.away)}" ${p.clasificado===s.away?"selected":""}>${esc(s.away)}</option>`;
+  const box=f=>`<input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="${f}" value="${p[f]??''}">`;
+  const legs=r.vuelta
+    ? `<div class="leg"><span class="leg-label">🏠 IDA — Local: ${esc(s.home)}</span><div class="score-pair">${box("idaH")}<span class="score-dash">–</span>${box("idaA")}</div></div>
+       <div class="leg"><span class="leg-label">🏠 VUELTA — Local: ${esc(s.away)}</span><div class="score-pair">${box("vueltaH")}<span class="score-dash">–</span>${box("vueltaA")}</div></div>`
+    : `<div class="leg"><span class="leg-label">⚽ Partido único</span><div class="score-pair">${box("unicoH")}<span class="score-dash">–</span>${box("unicoA")}</div></div>`;
+  return `<div class="matchup"><div class="match-header"><div class="match-title">${esc(s.home)} vs ${esc(s.away)}</div></div>${legs}
+    <div class="leg"><span class="leg-label">¿Quién clasifica?</span><select class="clas ainp" data-id="${id}" data-field="clasificado">${opts}</select></div></div>`;
+}
+function groupEditCardHtml(r,g,p){
+  const id=r.key+"-"+g.id, teams=groupTeams(g);
+  const labels={first:"🥇 1º",second:"🥈 2º",third:"🥉 3º",fourth:"4º"};
+  const sel=field=>`<select class="clas ainp" data-id="${id}" data-field="${field}"><option value="">— elegir —</option>${teams.map(n=>`<option value="${esc(n)}" ${p[field]===n?"selected":""}>${esc(n)}</option>`).join("")}</select>`;
+  return `<div class="matchup"><div class="match-header"><div class="match-title">Grupo ${esc(g.name)}</div></div>
+    ${groupFields(g).map(f=>`<div class="leg"><span class="leg-label">${labels[f]}</span>${sel(f)}</div>`).join("")}</div>`;
 }
 function renderAdminUserEditor(){
   const t=STATE.tournament;
@@ -1400,48 +1538,16 @@ function renderAdminUserEditor(){
   STATE._adminEditUser=selUser;
   const bracket=STATE.brackets[t];
   const pred=loadMyPrediction(t,selUser);
-  let anySeries=false;
-  let cardsHtml="";
+  let any=false, cardsHtml="";
   TOURNEYS[t].rounds.forEach(r=>{
-    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
-    if(!seriesList.length) return;
-    anySeries=true;
-    const cards=seriesList.map(s=>{
-      const id=r.key+"-"+s.id, p=pred.entries[id]||{};
-      const opts=`<option value="">— elegir —</option><option value="${esc(s.home)}" ${p.clasificado===s.home?"selected":""}>${esc(s.home)}</option><option value="${esc(s.away)}" ${p.clasificado===s.away?"selected":""}>${esc(s.away)}</option>`;
-      let legsHtml;
-      if(r.vuelta){
-        legsHtml=`
-          <div class="leg"><span class="leg-label">🏠 IDA — Local: ${esc(s.home)}</span>
-            <div class="score-pair">
-              <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="idaH" value="${p.idaH??''}">
-              <span class="score-dash">–</span>
-              <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="idaA" value="${p.idaA??''}">
-            </div>
-          </div>
-          <div class="leg"><span class="leg-label">🏠 VUELTA — Local: ${esc(s.away)}</span>
-            <div class="score-pair">
-              <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="vueltaH" value="${p.vueltaH??''}">
-              <span class="score-dash">–</span>
-              <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="vueltaA" value="${p.vueltaA??''}">
-            </div>
-          </div>`;
-      }else{
-        legsHtml=`<div class="leg"><span class="leg-label">⚽ Partido único</span>
-          <div class="score-pair">
-            <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="unicoH" value="${p.unicoH??''}">
-            <span class="score-dash">–</span>
-            <input type="number" min="0" class="score-box ainp" data-id="${id}" data-field="unicoA" value="${p.unicoA??''}">
-          </div>
-        </div>`;
-      }
-      return `<div class="matchup">
-        <div class="match-header"><div class="match-title">${esc(s.home)} vs ${esc(s.away)}</div></div>
-        ${legsHtml}
-        <div class="leg"><span class="leg-label">¿Quién clasifica?</span><select class="clas ainp" data-id="${id}" data-field="clasificado">${opts}</select></div>
-      </div>`;
+    const items=roundItems(t,r);
+    if(!items.length) return;
+    any=true;
+    const cards=items.map(it=>{
+      const p=pred.entries[r.key+"-"+it.id]||{};
+      return r.type==="grupos"?groupEditCardHtml(r,it,p):seriesEditCardHtml(r,it,p);
     }).join("");
-    cardsHtml+=`<div class="card"><h3 style="font-family:var(--mono);font-size:12px;color:var(--gold-bright);text-transform:uppercase">${r.label}</h3>${cards}</div>`;
+    cardsHtml+=`<div class="card"><h3 style="font-family:var(--mono);font-size:12px;color:var(--gold-bright);text-transform:uppercase">${esc(r.label)}</h3>${cards}</div>`;
   });
   return `<div class="card">
     <h2>Editar apuestas de un jugador — ${TOURNEYS[t].label}</h2>
@@ -1452,93 +1558,174 @@ function renderAdminUserEditor(){
         ${users.map(u=>`<option value="${esc(u.name)}" ${u.name===selUser?"selected":""}>${esc(u.name)}</option>`).join("")}
       </select>
     </div>
-    ${anySeries?"":'<div class="empty">No hay equipos cargados en el cuadro todavía.</div>'}
+    ${any?"":'<div class="empty">No hay grupos ni llaves con equipos cargados todavía.</div>'}
     ${cardsHtml}
-    ${anySeries?`<div class="btn-row"><button class="btn" onclick="saveUserPredsAsAdmin('${esc(selUser).replace(/'/g,"\\'")}')">Guardar cambios de ${esc(selUser)}</button></div>`:""}
+    ${any?`<div class="btn-row"><button class="btn" onclick="saveUserPredsAsAdmin('${esc(selUser).replace(/'/g,"\\'")}')">Guardar cambios de ${esc(selUser)}</button></div>`:""}
   </div>`;
 }
-/* ======================= CONSOLIDADO PÚBLICO (visible para todos) ======================= */
-/* A diferencia del consolidado del admin, esta vista solo muestra una fase una vez que
-   está cerrada (ya sea porque arrancó su primer partido, o porque el admin la cerró
-   manualmente) — así nadie ve las apuestas ajenas mientras la fase sigue abierta. */
+
+/* =====================================================================
+   CONSOLIDADO DE APUESTAS (público por fase cerrada + admin siempre)
+   ===================================================================== */
+function roundItems(t,r){
+  const arr=STATE.brackets[t][r.key]||[];
+  return r.type==="grupos"?arr.filter(g=>groupTeams(g).length>=2):arr.filter(s=>s.home&&s.away);
+}
+function itemHeader(r,it){
+  return r.type==="grupos"?`Grupo ${esc(it.name)}`:`${esc(it.home.split(" ")[0])} vs ${esc(it.away.split(" ")[0])}`;
+}
+function predCellText(r,p){
+  if(!p) return "—";
+  if(r.type==="grupos") return groupOrderText(p,true);
+  let txt=r.vuelta?`${p.idaH??"?"}-${p.idaA??"?"} / ${p.vueltaH??"?"}-${p.vueltaA??"?"}`:`${p.unicoH??"?"}-${p.unicoA??"?"}`;
+  if(p.clasificado) txt+=` · ${p.clasificado.split(" ")[0]}`;
+  return txt;
+}
+function realCellText(r,act){
+  act=act||{};
+  if(r.type==="grupos") return act.first?groupOrderText(act,false):"—";
+  let txt="—";
+  if(r.vuelta){
+    if(act.idaH!=null&&act.idaA!=null&&act.vueltaH!=null&&act.vueltaA!=null) txt=`${act.idaH}-${act.idaA} / ${act.vueltaH}-${act.vueltaA}`;
+    else if(act.idaH!=null&&act.idaA!=null) txt=`${act.idaH}-${act.idaA} / —`;
+  }else if(act.unicoH!=null&&act.unicoA!=null) txt=`${act.unicoH}-${act.unicoA}`;
+  if(act.clasificado) txt+=` · ${act.clasificado.split(" ")[0]}`;
+  return txt;
+}
+function consolidatedRoundTable(t,r,users){
+  const items=roundItems(t,r);
+  if(!items.length) return "";
+  const results=STATE.results[t]||{};
+  const head=items.map(it=>`<th>${itemHeader(r,it)}</th>`).join("");
+  const realCells=items.map(it=>`<td style="white-space:nowrap;color:var(--gold-bright);font-weight:700">${esc(realCellText(r,results[r.key+"-"+it.id]))}</td>`).join("");
+  const rows=users.map(u=>{
+    const pred=loadMyPrediction(t,u.name);
+    return `<tr><td><b>${esc(u.name)}</b></td>${items.map(it=>`<td class="muted" style="white-space:nowrap">${esc(predCellText(r,pred.entries[r.key+"-"+it.id]))}</td>`).join("")}</tr>`;
+  }).join("");
+  return `<div class="card"><h2>${esc(r.label)}</h2><div style="overflow-x:auto"><table><thead><tr><th>Jugador</th>${head}</tr></thead><tbody><tr><td><b>🏆 Resultado real</b></td>${realCells}</tr>${rows}</tbody></table></div></div>`;
+}
+/* Vista pública: cada fase se revela recién cuando cierra (arranca su primer partido o el admin la cierra). */
 function renderConsolidadoPublico(){
   const t=STATE.tournament;
-  const bracket=STATE.brackets[t];
-  const results=STATE.results[t]||{};
   const users=allUsersList();
   if(!users.length) return `<div class="card"><h2>Consolidado de apuestas — ${TOURNEYS[t].label}</h2><p class="hint">Todavía no hay participantes registrados.</p></div>`;
-  let bodyHtml="";
-  let anyClosed=false, anyOpen=false;
+  let body="", anyClosed=false, anyOpen=false;
   TOURNEYS[t].rounds.forEach(r=>{
-    const seriesList=bracket[r.key].filter(s=>s.home&&s.away);
-    if(!seriesList.length) return;
+    if(!roundItems(t,r).length) return;
     if(!isRoundLocked(t,r)){ anyOpen=true; return; }
     anyClosed=true;
-    const headHtml=seriesList.map(s=>`<th>${esc(s.home.split(" ")[0])} vs ${esc(s.away.split(" ")[0])}</th>`).join("");
-    const realCells=seriesList.map(s=>{
-      const id=r.key+"-"+s.id, act=results[id]||{};
-      let txt="—";
-      if(r.vuelta){
-        if(act.idaH!=null&&act.idaA!=null&&act.vueltaH!=null&&act.vueltaA!=null) txt=`${act.idaH}-${act.idaA} / ${act.vueltaH}-${act.vueltaA}`;
-        else if(act.idaH!=null&&act.idaA!=null) txt=`${act.idaH}-${act.idaA} / —`;
-      }else if(act.unicoH!=null&&act.unicoA!=null) txt=`${act.unicoH}-${act.unicoA}`;
-      if(act.clasificado) txt+=` · ${act.clasificado.split(" ")[0]}`;
-      return `<td style="white-space:nowrap;color:var(--gold-bright);font-weight:700">${esc(txt)}</td>`;
-    }).join("");
-    const rowsHtml=users.map(u=>{
-      const pred=loadMyPrediction(t,u.name);
-      const cells=seriesList.map(s=>{
-        const id=r.key+"-"+s.id, p=pred.entries[id];
-        if(!p) return `<td class="muted">—</td>`;
-        let txt;
-        if(r.vuelta) txt=`${p.idaH??"?"}-${p.idaA??"?"} / ${p.vueltaH??"?"}-${p.vueltaA??"?"}`;
-        else txt=`${p.unicoH??"?"}-${p.unicoA??"?"}`;
-        if(p.clasificado) txt+=` · ${p.clasificado.split(" ")[0]}`;
-        return `<td class="muted" style="white-space:nowrap">${esc(txt)}</td>`;
-      }).join("");
-      return `<tr><td><b>${esc(u.name)}</b></td>${cells}</tr>`;
-    }).join("");
-    bodyHtml+=`<div class="card"><h2>${r.label}</h2>
-      <div style="overflow-x:auto"><table>
-        <thead><tr><th>Jugador</th>${headHtml}</tr></thead>
-        <tbody><tr><td><b>🏆 Resultado real</b></td>${realCells}</tr>${rowsHtml}</tbody>
-      </table></div>
-    </div>`;
+    body+=consolidatedRoundTable(t,r,users);
   });
-  const intro=`<div class="card"><h2>Consolidado de apuestas — ${TOURNEYS[t].label}</h2><p class="hint">El consolidado de cada fase se revela automáticamente apenas esa fase cierra (arranca su primer partido, o el administrador la cierra manualmente).${anyOpen?" Hay fases todavía abiertas que no se muestran acá todavía.":""}</p></div>`;
+  const intro=`<div class="card"><h2>Consolidado de apuestas — ${TOURNEYS[t].label}</h2><p class="hint">El consolidado de cada fase se revela automáticamente apenas esa fase cierra (arranca su primer partido, o el administrador la cierra manualmente).${anyOpen?" Hay fases todavía abiertas que no se muestran acá.":""}</p></div>`;
   if(!anyClosed) return intro+`<div class="empty">Todavía no hay ninguna fase cerrada.</div>`;
-  return intro+bodyHtml;
+  return intro+body;
 }
-
-/* ======================= CONSOLIDADO ADMIN (todas las fases, siempre visible) ======================= */
 function renderAdminConsolidated(){
   const t=STATE.tournament;
-  const bracket=STATE.brackets[t];
   const users=allUsersList();
   if(!users.length) return `<div class="card"><h2>Consolidado de apuestas</h2><p class="hint">No hay participantes todavía.</p></div>`;
-  let seriesCols=[];
-  TOURNEYS[t].rounds.forEach(r=>{
-    bracket[r.key].filter(s=>s.home&&s.away).forEach(s=>{ seriesCols.push({id:r.key+"-"+s.id,round:r,s}); });
+  let body="";
+  TOURNEYS[t].rounds.forEach(r=>{ body+=consolidatedRoundTable(t,r,users); });
+  if(!body) return `<div class="card"><h2>Consolidado de apuestas</h2><p class="hint">No hay grupos ni llaves con equipos cargados todavía.</p></div>`;
+  return `<div class="card"><h2>Consolidado de apuestas (admin) — ${TOURNEYS[t].label}</h2><p class="hint">Vista del administrador: todas las fases, aunque todavía estén abiertas.</p></div>`+body;
+}
+
+/* =====================================================================
+   ADMIN — búsqueda avanzada (trabaja sobre las claves reales de almacenamiento)
+   ===================================================================== */
+function adminSearchRaw(){
+  const q=(document.getElementById("rawSearchInput").value||"").trim().toLowerCase();
+  if(!q){ toast("Escribí un nombre o parte de un texto para buscar"); return; }
+  const matches=[];
+  allStorageKeys().forEach(k=>{
+    const val=String(storageGet(k)||"");
+    if(k.toLowerCase().includes(q)||val.toLowerCase().includes(q)) matches.push({key:k,value:val});
   });
-  if(!seriesCols.length) return `<div class="card"><h2>Consolidado de apuestas</h2><p class="hint">No hay llaves con equipos cargados todavía.</p></div>`;
-  const headHtml=seriesCols.map(c=>`<th>${esc(c.s.home.split(" ")[0])} vs ${esc(c.s.away.split(" ")[0])}</th>`).join("");
-  const rowsHtml=users.map(u=>{
-    const pred=loadMyPrediction(t,u.name);
-    const cells=seriesCols.map(c=>{
-      const p=pred.entries[c.id];
-      if(!p) return `<td class="muted">—</td>`;
-      let txt;
-      if(c.round.vuelta) txt=`${p.idaH??"?"}-${p.idaA??"?"} / ${p.vueltaH??"?"}-${p.vueltaA??"?"}`;
-      else txt=`${p.unicoH??"?"}-${p.unicoA??"?"}`;
-      if(p.clasificado) txt+=` · ${p.clasificado.split(" ")[0]}`;
-      return `<td class="muted" style="white-space:nowrap">${esc(txt)}</td>`;
+  STATE._rawSearch={q,matches};
+  renderTab();
+}
+function adminDeleteRawKey(key){
+  if(!STATE.isAdmin){ toast("Solo el administrador puede hacer esto"); return; }
+  if(!confirm(`¿Eliminar la llave "${key}" de la base de datos? Esto puede afectar cualquier parte de la app que dependa de ella. No se puede deshacer.`)) return;
+  storageDel(key);
+  toast(`"${key}" eliminada`);
+  if(STATE._rawSearch) STATE._rawSearch.matches=STATE._rawSearch.matches.filter(m=>m.key!==key);
+  render();
+}
+function renderRawSearchCard(){
+  const r=STATE._rawSearch;
+  let resultsHtml="";
+  if(r){
+    if(!r.matches.length) resultsHtml=`<p class="hint">Sin coincidencias para "${esc(r.q)}".</p>`;
+    else resultsHtml=r.matches.map(m=>{
+      const preview=m.value.length>140?m.value.slice(0,140)+"…":m.value;
+      return `<div class="phase-row">
+        <div class="pname" style="font-family:var(--mono);font-size:12.5px">${esc(m.key)}</div>
+        <div class="pstatus" style="font-family:var(--mono);font-size:11px">${esc(preview)}</div>
+        <button class="btn ghost" onclick="adminDeleteRawKey('${m.key.replace(/'/g,"\\'")}')">🗑 Eliminar</button>
+      </div>`;
     }).join("");
-    return `<tr><td><b>${esc(u.name)}</b></td>${cells}</tr>`;
-  }).join("");
+  }
   return `<div class="card">
-    <h2>Consolidado de apuestas — ${TOURNEYS[t].label}</h2>
-    <p class="hint">Vista rápida de lo que pronosticó cada participante en cada llave (ida / vuelta · clasificado).</p>
-    <div style="overflow-x:auto"><table><thead><tr><th>Jugador</th>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+    <h2>🔧 Búsqueda avanzada (cualquier rastro en la base)</h2>
+    <p class="hint">Último recurso: busca por texto en TODAS las llaves de esta temporada y en las cuentas (nombre de la llave y contenido). Las llaves de esta edición llevan el prefijo «${NS}».</p>
+    <div class="btn-row" style="align-items:flex-end">
+      <div class="field-group"><span>Buscar</span><input id="rawSearchInput" type="text" placeholder="Ej: Sergio" ${inp("min-width:200px")}></div>
+      <button class="btn" onclick="adminSearchRaw()">Buscar</button>
+    </div>
+    ${resultsHtml}
+  </div>`;
+}
+
+/* =====================================================================
+   TAB: REGLAS
+   ===================================================================== */
+function renderReglas(){
+  const calendar=["CL","CS"].map(t=>`<li><b>${TOURNEYS[t].label}:</b><ul class="rules-list">${TOURNEYS[t].rounds.map(r=>`<li>${esc(r.label)} — ${esc(dateLabel(r))}</li>`).join("")}</ul></li>`).join("");
+  return `<div class="card">
+    <h2>Fase de grupos (nuevo en 2027)</h2>
+    <ul class="rules-list">
+      <li>Cada torneo tiene 8 grupos de 4 equipos. Por cada grupo pronosticás el <b>orden completo</b>: quién termina 1º, 2º, 3º y 4º.</li>
+      <li><b>Clasificados:</b> cada equipo que pusiste entre los 2 primeros y que efectivamente clasifica (termina 1º o 2º, en cualquier orden) suma <code class="k">${GROUP_PTS.qualify}</code> pts.</li>
+      <li><b>Posición exacta:</b> cada equipo que ubicaste en su posición real, sea 1º, 2º, 3º o 4º, suma <code class="k">+${GROUP_PTS.exactPos}</code> pts adicionales.</li>
+      <li>Máximo por grupo: 2 × ${GROUP_PTS.qualify} + 4 × ${GROUP_PTS.exactPos} = <code class="k">${2*GROUP_PTS.qualify+4*GROUP_PTS.exactPos} pts</code>. Multiplicador de la fase de grupos: <code class="k">×1</code>.</li>
+      <li>Ejemplo: ponés 1º A y 2º B, y terminan 1º B y 2º A → ambos clasifican (5 + 5) pero ninguna posición coincide. Si además acertás 3º y 4º, sumás 3 + 3.</li>
+      <li>Los clasificados acertados en grupos también cuentan para el desempate «clasificados acertados».</li>
+      <li>Los grupos se cargan a mano apenas se realice el sorteo. Las 4 posiciones finales reales las carga el administrador cuando termina cada grupo.</li>
+    </ul>
+    <h2 style="margin-top:16px">Eliminación directa — puntuación por llave</h2>
+    <ul class="rules-list">
+      <li><b>Marcador de ida</b> (máx. 8 pts): marcador exacto <code class="k">8</code> · ganador/empate correcto <code class="k">4</code> · misma diferencia de goles en valor absoluto <code class="k">2</code>. Se evalúa en ese orden y se entrega el mayor puntaje que aplique.</li>
+      <li>Ejemplo (ganador correcto): pronóstico 2-0, resultado 3-1 → <b>4 pts</b>. Ejemplo (diferencia en valor absoluto): pronóstico 0-1, resultado 2-1 → la diferencia es 1 en ambos → <b>2 pts</b>.</li>
+      <li><b>Marcador de vuelta</b>: igual que la ida, máx. 8 pts.</li>
+      <li><b>Equipo que clasifica</b>: <code class="k">10</code> pts (vale por 90', alargue o penales).</li>
+      <li><b>Bonus llave perfecta</b>: ida exacta + vuelta exacta + clasificado correcto → <code class="k">+5</code> pts.</li>
+      <li><b>Final (partido único)</b>: marcador único (máx. 8) + campeón (10) + bonus si ambos aciertan (+5).</li>
+      <li>El puntaje se entrega partido a partido: apenas se carga un resultado, suma, sin esperar a que termine la llave.</li>
+    </ul>
+    <h2 style="margin-top:16px">Multiplicador por fase</h2>
+    <ul class="rules-list">
+      <li>Fase de grupos <code class="k">×1</code> · Fase Previa (solo Sudamericana) <code class="k">×1</code> · Octavos <code class="k">×1</code> · Cuartos <code class="k">×1.25</code> · Semifinal <code class="k">×1.5</code> · Final <code class="k">×2</code></li>
+    </ul>
+    <h2 style="margin-top:16px">Localía por seed</h2>
+    <ul class="rules-list">
+      <li>En cada llave, el equipo con el <b>seed más alto</b> juega de local en la <b>ida</b> y de visitante en la <b>vuelta</b>. Esa regla se mantiene al avanzar de ronda.</li>
+    </ul>
+    <h2 style="margin-top:16px">Desempates</h2>
+    <ul class="rules-list">
+      <li>1° Más marcadores exactos · 2° Más clasificados acertados · 3° Más puntos en semis+final · 4° Más diferencias de gol acertadas · Si siguen empatados, comparten el puesto (si dos son primeros, el siguiente es tercero).</li>
+    </ul>
+    <h2 style="margin-top:16px">Cierre de apuestas</h2>
+    <ul class="rules-list">
+      <li>Una vez que arranca el primer partido de una fase, los pronósticos de esa fase quedan bloqueados, y se muestran a todos en la pestaña «Consolidado».</li>
+      <li>El administrador puede abrir o cerrar cualquier fase a mano desde ⚙ Admin.</li>
+    </ul>
+    <h2 style="margin-top:16px">Cuentas</h2>
+    <ul class="rules-list">
+      <li>Te registrás con <b>nombre y contraseña</b> (las cuentas de 2026 siguen valiendo). Si la olvidás, el administrador te la restablece desde ⚙ Admin. Hay un único administrador.</li>
+    </ul>
+    <h2 style="margin-top:16px">Calendario 2027 (editable por el administrador)</h2>
+    <ul class="rules-list">${calendar}</ul>
   </div>`;
 }
 function setPhaseStatus(t,roundKey,status){
@@ -1572,8 +1759,81 @@ function renderTabla(){
     <div class="card"><h2>2. Ranking Copa Sudamericana</h2><p class="hint">Incluye la Fase Previa (×1). Mismo criterio de desempate y de empate en el puesto.</p><table>${thead}<tbody>${mkRows(csRows)}</tbody></table></div>
     <div class="card"><h2>3. Ranking combinado</h2><p class="hint">Suma el puntaje de ambos torneos por participante. Empate en puntos = mismo puesto.</p><table><thead><tr><th>#</th><th>Participante</th><th>Puntos totales</th></tr></thead><tbody>${comb3}</tbody></table></div>
     ${renderPhaseProgressionCard("CL")}
-    ${renderPhaseProgressionCard("CS")}`;
+    ${renderPhaseProgressionCard("CS")}
+    ${renderCombinedProgressionCard()}`;
 }
+/* ---- Evolución por fase del ranking COMBINADO (Libertadores + Sudamericana) ----
+   Cada "escalón" (Previa, Octavos, Cuartos...) cuenta recién cuando TODOS los torneos
+   que tienen esa fase ya la cerraron por completo, así la comparación es pareja. */
+const COMBINED_ORDER=["grupos","previa","octavos","cuartos","semifinal","final"];
+const ROUND_LABELS={grupos:"Fase de Grupos",previa:"Fase Previa",octavos:"Octavos de Final",cuartos:"Cuartos de Final",semifinal:"Semifinal",final:"Final"};
+function combinedKeyExists(key){ return ["CL","CS"].some(t=>TOURNEYS[t].rounds.some(r=>r.key===key)); }
+function combinedKeyComplete(key){
+  return ["CL","CS"].every(t=>{
+    const r=TOURNEYS[t].rounds.find(rr=>rr.key===key);
+    return !r||roundComplete(t,r);
+  });
+}
+function computeCombinedProgression(){
+  const checkpoints=[];
+  for(const key of COMBINED_ORDER){
+    if(!combinedKeyExists(key)) continue;
+    if(!combinedKeyComplete(key)) break;
+    checkpoints.push(key);
+  }
+  if(!checkpoints.length) return {checkpoints:[],players:[]};
+  const playerMap={};
+  checkpoints.forEach((key,idx)=>{
+    const upto=checkpoints.slice(0,idx+1);
+    const totals={};
+    ["CL","CS"].forEach(t=>{
+      const subset=TOURNEYS[t].rounds.filter(r=>upto.includes(r.key));
+      computeCumulativeScores(t,subset).forEach(s=>{
+        const k=s.name.toLowerCase();
+        totals[k]=totals[k]||{name:s.name,total:0};
+        totals[k].total+=s.total;
+      });
+    });
+    const rows=Object.values(totals).sort((a,b)=>b.total-a.total);
+    assignRanks(rows,["total"]);
+    rows.forEach(s=>{
+      const k=s.name.toLowerCase();
+      playerMap[k]=playerMap[k]||{name:s.name,history:[]};
+      playerMap[k].history.push({key,rank:s._rank,total:s.total});
+    });
+  });
+  const players=Object.values(playerMap);
+  players.sort((a,b)=>a.history[a.history.length-1].rank-b.history[b.history.length-1].rank);
+  return {checkpoints,players};
+}
+function renderCombinedProgressionCard(){
+  const {checkpoints,players}=computeCombinedProgression();
+  if(!checkpoints.length){
+    return `<div class="card"><h2>5. Evolución por fase — Combinado</h2><p class="hint">Todavía no hay ninguna fase cerrada en ambos torneos — esta tabla se completa sola a medida que se cierran.</p></div>`;
+  }
+  const headHtml=checkpoints.map(k=>`<th>${esc(ROUND_LABELS[k]||k)}</th>`).join("");
+  const rowsHtml=players.map(p=>{
+    const cells=checkpoints.map((k,i)=>{
+      const snap=p.history[i];
+      if(!snap) return `<td class="muted">—</td>`;
+      let arrow=`<span class="muted">–</span>`;
+      if(i>0&&p.history[i-1]){
+        const prev=p.history[i-1];
+        if(snap.rank<prev.rank) arrow=`<span style="color:var(--gold-bright)">▲ ${prev.rank-snap.rank}</span>`;
+        else if(snap.rank>prev.rank) arrow=`<span style="color:var(--red)">▼ ${snap.rank-prev.rank}</span>`;
+        else arrow=`<span class="muted">=</span>`;
+      }
+      return `<td style="white-space:nowrap"><b>#${snap.rank}</b> ${arrow} <span class="muted">(${snap.total.toFixed(2)} pts)</span></td>`;
+    }).join("");
+    return `<tr><td><b>${esc(p.name)}</b></td>${cells}</tr>`;
+  }).join("");
+  return `<div class="card">
+    <h2>5. Evolución por fase — Combinado</h2>
+    <p class="hint">Suma de ambos torneos. Cada columna aparece cuando esa fase ya está cerrada y resuelta en todos los torneos que la tienen. ▲ subió · ▼ bajó · el puntaje entre paréntesis es el acumulado combinado hasta esa fase.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Jugador</th>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+  </div>`;
+}
+
 /* Tarjeta adicional: evolución del puesto de cada jugador fase a fase (solo fases
    ya 100% cerradas y resueltas). Ejemplo: si un jugador iba 1° después de la Fase
    Previa y terminó 5° después de Octavos, esto lo muestra con una flecha. */
@@ -1604,56 +1864,6 @@ function renderPhaseProgressionCard(t){
     <h2>4. Evolución por fase — ${TOURNEYS[t].label}</h2>
     <p class="hint">Puesto acumulado de cada jugador apenas termina cada fase (solo se muestran fases ya cerradas y con todos sus resultados cargados). ▲ = subió puestos respecto a la fase anterior · ▼ = bajó · el puntaje entre paréntesis es el acumulado hasta esa fase inclusive.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Jugador</th>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
-  </div>`;
-}
-
-/* =====================================================================
-   TAB: REGLAS
-   ===================================================================== */
-function renderReglas(){
-  return `<div class="card">
-    <h2>Sistema de puntuación</h2>
-    <ul class="rules-list">
-      <li><b>Marcador de ida</b> (máx. 8 pts): marcador exacto <code class="k">8</code> · ganador/empate correcto <code class="k">4</code> · misma diferencia de goles en valor absoluto <code class="k">2</code>. Se evalúa en ese orden y se entrega el mayor puntaje que aplique.</li>
-      <li>Ejemplo (ganador correcto): pronóstico 2-0, resultado 3-1 → ambos son triunfo del local → <b>4 pts</b>.</li>
-      <li>Ejemplo (diferencia de gol en valor absoluto): pronóstico 0-1 (pierde por 1), resultado 2-1 (gana por 1) → la diferencia de gol es la misma (1) aunque el ganador no coincida → <b>2 pts</b>.</li>
-      <li><b>Marcador de vuelta</b>: igual que la ida, máx. 8 pts.</li>
-      <li><b>Equipo que clasifica</b>: <code class="k">10</code> pts (vale por 90', alargue o penales).</li>
-      <li><b>Bonus llave perfecta</b>: ida exacta + vuelta exacta + clasificado correcto → <code class="k">+5</code> pts extra.</li>
-      <li><b>Final (partido único)</b>: marcador único (máx. 8) + campeón (10) + bonus si ambos exactos (+5).</li>
-      <li><b>Puntaje máximo por llave</b>: 8 + 8 + 10 + 5 = <code class="k">31 pts</code> (antes del multiplicador).</li>
-    </ul>
-    <h2 style="margin-top:16px">Multiplicador por fase</h2>
-    <ul class="rules-list">
-      <li>Fase Previa (solo Sudamericana): <code class="k">×1</code></li>
-      <li>Octavos: <code class="k">×1</code></li>
-      <li>Cuartos: <code class="k">×1.25</code></li>
-      <li>Semifinal: <code class="k">×1.5</code></li>
-      <li>Final: <code class="k">×2</code></li>
-    </ul>
-    <h2 style="margin-top:16px">Localía por seed</h2>
-    <ul class="rules-list">
-      <li>En cada llave, el equipo con el <b>seed más alto</b> (número mayor) juega de local en la <b>ida</b> y de visitante en la <b>vuelta</b>. Ej: Boca Juniors (#21) vs O'Higgins (#12) → Ida: Boca vs O'Higgins · Vuelta: O'Higgins vs Boca.</li>
-    </ul>
-    <h2 style="margin-top:16px">Desempates</h2>
-    <ul class="rules-list">
-      <li>1° Más marcadores exactos · 2° Más clasificados acertados · 3° Más puntos en semis+final · 4° Más diferencias de gol acertadas · Si dos o más participantes empatan en todos estos criterios, quedan en el mismo puesto (por ejemplo, si dos empatan como primeros, el siguiente en la tabla pasa a ser tercero, no segundo).</li>
-    </ul>
-    <h2 style="margin-top:16px">Restricción de fechas</h2>
-    <ul class="rules-list">
-      <li>Una vez que arranca el primer partido de una fase, los pronósticos quedan bloqueados. Se desbloquea la siguiente fase cuando el admin carga el último resultado de la fase actual.</li>
-      <li>El admin puede forzar apertura/cierre manual de cualquier fase desde ⚙ Admin.</li>
-    </ul>
-    <h2 style="margin-top:16px">Cuentas</h2>
-    <ul class="rules-list">
-      <li>Cada participante se registra con <b>nombre y contraseña</b>. Si olvidás la contraseña, pedíle al administrador que te la restablezca desde ⚙ Admin.</li>
-      <li>Solo puede existir <b>1 administrador</b> por instalación. Los datos se guardan en el navegador (localStorage) y persisten entre sesiones en el mismo dispositivo.</li>
-    </ul>
-    <h2 style="margin-top:16px">Fechas oficiales 2026</h2>
-    <ul class="rules-list">
-      <li><b>Libertadores:</b> Octavos 11–20 ago · Cuartos 8–17 sep · Semifinal 14–22 oct · Final 28 nov — Centenario, Montevideo.</li>
-      <li><b>Sudamericana:</b> Fase Previa 21–30 jul · Octavos 11–20 ago · Cuartos 8–17 sep · Semifinal 13–21 oct · Final 21 nov — Metropolitano, Barranquilla.</li>
-    </ul>
   </div>`;
 }
 
