@@ -3,12 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#050b24">
 <title>Polla CONMEBOL 2027</title>
 <style>
   :root{
-    --pitch:#0d3b2e; --pitch-deep:#082a20; --pitch-line:#124a39;
+    --pitch:#0b2a7a; --pitch-deep:#050b24; --pitch-line:#143a9c;
     --chalk:#eef2ea; --chalk-dim:#c7d2c8; --gold:#c9a227; --gold-bright:#e7c65a;
-    --ink:#0a1712; --line:rgba(238,242,234,.14); --red:#b23a2e;
+    --ink:#060a1a; --line:rgba(238,242,234,.14); --red:#b23a2e;
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
@@ -25,11 +27,6 @@
   .rung:not(:last-child)::after{content:"";position:absolute;right:0;top:50%;width:1px;height:22px;background:var(--line);transform:translateY(-50%);}
   .rung .name{display:block;font-family:var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--chalk-dim);}
   .rung .mult{display:block;font-weight:800;color:var(--gold);font-family:var(--mono);}
-  .rung:nth-child(1) .name{font-size:10px;} .rung:nth-child(1) .mult{font-size:14px;opacity:.5;}
-  .rung:nth-child(2) .name{font-size:10px;} .rung:nth-child(2) .mult{font-size:15px;opacity:.6;}
-  .rung:nth-child(3) .name{font-size:10.5px;} .rung:nth-child(3) .mult{font-size:18px;opacity:.75;}
-  .rung:nth-child(4) .name{font-size:11px;} .rung:nth-child(4) .mult{font-size:22px;opacity:.88;color:var(--gold-bright);}
-  .rung:nth-child(5) .name{font-size:12px;} .rung:nth-child(5) .mult{font-size:28px;color:var(--gold-bright);text-shadow:0 0 14px rgba(231,198,90,.5);}
   /* IDENTITY BAR */
   .me-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:18px;}
   .me-bar .tag{font-size:12px;color:var(--chalk-dim);flex:1 1 100%;}
@@ -114,6 +111,122 @@
   code.k{font-family:var(--mono);background:rgba(0,0,0,.25);padding:1px 6px;border-radius:5px;color:var(--gold-bright);}
   footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);color:var(--chalk-dim);font-size:11.5px;text-align:center;}
   @media(max-width:640px){.bracket-cols{flex-direction:column;}.bcol{min-width:0;}.matchup .match-legs{grid-template-columns:1fr;}}
+
+  /* =====================================================================
+     TEMA 2027 — fútbol + apuestas + identidad CONMEBOL
+     · Fondo: noche de estadio (focos) con las líneas de una cancha de fondo
+     · Libertadores = negro y oro  ·  Sudamericana = azul y oro (cambia con el torneo)
+     · Apuestas: fichas de casino para los multiplicadores, cartelera de cuotas (ticker),
+       "boleto" con muescas, marcadores digitales
+     ===================================================================== */
+  :root{
+    --pitch:#0b2a7a; --pitch-deep:#050b24; --pitch-line:#143a9c;
+    --chalk:#eef2fb; --chalk-dim:#b9c4e0;
+    --gold:#d4af37; --gold-bright:#f3d36b;
+    --ink:#060a1a; --line:rgba(238,242,251,.15); --red:#e0483a;
+    --glow:rgba(47,107,255,.38);
+  }
+  body[data-theme="CL"]{ --pitch:#17120a; --pitch-deep:#040404; --pitch-line:#4a3a12; --glow:rgba(212,175,55,.30); }
+  body[data-theme="CS"]{ --pitch:#0b2a7a; --pitch-deep:#040a26; --pitch-line:#143a9c; --glow:rgba(47,107,255,.42); }
+
+  body{
+    background-color:var(--pitch-deep);
+    background-image:
+      radial-gradient(720px 380px at 10% -8%,rgba(255,244,214,.22),transparent 70%),
+      radial-gradient(720px 380px at 90% -8%,rgba(255,244,214,.17),transparent 70%),
+      radial-gradient(1000px 640px at 50% 112%,var(--glow),transparent 72%),
+      linear-gradient(180deg,var(--pitch-deep),var(--pitch) 58%,var(--pitch-deep));
+    background-attachment:fixed;
+  }
+  /* líneas de una cancha, muy tenues, detrás de todo */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1050 680' fill='none' stroke='white' stroke-opacity='0.10' stroke-width='3'%3E%3Crect x='25' y='25' width='1000' height='630'/%3E%3Cline x1='525' y1='25' x2='525' y2='655'/%3E%3Ccircle cx='525' cy='340' r='91'/%3E%3Ccircle cx='525' cy='340' r='5' fill='white' fill-opacity='0.10'/%3E%3Crect x='25' y='138' width='165' height='404'/%3E%3Crect x='25' y='248' width='55' height='184'/%3E%3Crect x='860' y='138' width='165' height='404'/%3E%3Crect x='970' y='248' width='55' height='184'/%3E%3Cpath d='M190 285 A91 91 0 0 1 190 395'/%3E%3Cpath d='M860 285 A91 91 0 0 0 860 395'/%3E%3Cpath d='M25 35 A10 10 0 0 0 35 25'/%3E%3Cpath d='M1015 25 A10 10 0 0 0 1025 35'/%3E%3Cpath d='M25 645 A10 10 0 0 1 35 655'/%3E%3Cpath d='M1025 645 A10 10 0 0 1 1015 655'/%3E%3C/svg%3E") center/cover no-repeat;
+  }
+  .shell{position:relative;}
+
+  /* ---- Encabezado tipo boleto, con el logo ---- */
+  .hero{
+    position:relative;padding:20px 24px 16px;margin:6px 0 14px;
+    border:1px solid rgba(243,211,107,.4);border-radius:16px;
+    background:
+      linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),
+      repeating-linear-gradient(115deg,transparent 0 14px,rgba(255,255,255,.02) 14px 28px);
+    -webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,
+                 radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
+            mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,
+                 radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
+  }
+  .brand{display:flex;align-items:center;gap:18px;margin-bottom:8px;}
+  .brand-logo{height:76px;width:auto;max-width:170px;object-fit:contain;filter:drop-shadow(0 4px 14px rgba(0,0,0,.55));}
+  .brand-fallback{display:none;align-items:center;justify-content:center;flex:none;}
+  .brand-fallback svg{width:76px;height:76px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.55));}
+  .brand-text{min-width:0;}
+  .eyebrow{color:var(--gold-bright);opacity:.95;}
+  h1{font-size:clamp(26px,5vw,42px);background:linear-gradient(180deg,#ffffff 8%,var(--gold-bright) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  h1 .ball{-webkit-text-fill-color:initial;display:inline-block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5));}
+  .sub{margin:0;color:var(--chalk-dim);}
+
+  /* ---- Cartelera de cuotas (ticker) ---- */
+  .ticker{overflow:hidden;margin-bottom:18px;border-radius:8px;
+    border-top:1px solid rgba(243,211,107,.32);border-bottom:1px solid rgba(243,211,107,.32);
+    background:rgba(0,0,0,.4);}
+  .ticker-track{display:flex;width:max-content;padding:8px 0;white-space:nowrap;
+    font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--chalk-dim);
+    animation:tickermove 42s linear infinite;}
+  .ticker:hover .ticker-track{animation-play-state:paused;}
+  .tk{padding:0 18px;} .tk b{color:var(--gold-bright);font-weight:700;} .tk i{color:#fff;font-style:normal;}
+  .tk-sep{color:var(--gold);opacity:.75;}
+  @keyframes tickermove{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  @media (prefers-reduced-motion:reduce){ .ticker{overflow-x:auto;} .ticker-track{animation:none;} }
+
+  /* ---- Multiplicadores como fichas de casino ---- */
+  .ladder{border:none;padding:4px 0 2px;margin-bottom:20px;gap:6px;justify-content:space-between;align-items:flex-end;}
+  .rung{display:flex;flex-direction:column;align-items:center;gap:7px;flex:1;padding:0 2px;}
+  .rung::after{display:none;}
+  .rung .name{order:2;font-size:10px;letter-spacing:.12em;color:var(--chalk-dim);}
+  .rung .mult{
+    order:1;--chip:#2f6bff;--s:46px;
+    width:var(--s);height:var(--s);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:calc(var(--s)*.3);font-weight:800;color:var(--gold-bright);opacity:1;text-shadow:none;
+    background:radial-gradient(circle,#0b1330 0 56%,transparent 57%),
+               repeating-conic-gradient(var(--chip) 0 14deg,#f6f6f6 14deg 28deg);
+    box-shadow:0 6px 14px rgba(0,0,0,.55),inset 0 0 0 2px rgba(0,0,0,.3);
+  }
+  .rung:nth-child(1) .mult{--chip:#2f6bff;--s:44px;}
+  .rung:nth-child(2) .mult{--chip:#e0483a;--s:48px;}
+  .rung:nth-child(3) .mult{--chip:#d4af37;--s:54px;}
+  .rung:nth-child(4) .mult{--chip:#8a4dff;--s:60px;}
+  .rung:nth-child(5) .mult{--chip:#f3d36b;--s:70px;box-shadow:0 8px 22px rgba(243,211,107,.45),0 6px 14px rgba(0,0,0,.55),inset 0 0 0 2px rgba(0,0,0,.3);}
+
+  /* ---- Superficies ---- */
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+    border:1px solid var(--line);border-top:1px solid rgba(243,211,107,.38);backdrop-filter:blur(3px);}
+  .me-bar{background:rgba(3,7,22,.55);}
+  .matchup,.series,.phase-row{background:rgba(3,7,22,.5);}
+  select.clas,.field-group input{background:var(--ink);}
+
+  .tsel button{background:rgba(3,7,22,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;}
+  .tsel button.on{background:linear-gradient(180deg,var(--pitch-line),rgba(3,7,22,.45));
+    border-color:var(--gold-bright);box-shadow:0 0 0 1px rgba(243,211,107,.35),0 8px 26px var(--glow);color:#fff;}
+  .tlogo{height:36px;width:auto;object-fit:contain;margin-bottom:2px;}
+
+  .tab.active{background:linear-gradient(180deg,var(--gold-bright),var(--gold));border-color:var(--gold-bright);color:#1b1400;
+    box-shadow:0 6px 16px rgba(212,175,55,.28);}
+  .btn{background:linear-gradient(180deg,var(--gold-bright),var(--gold));color:#1b1400;box-shadow:0 2px 0 rgba(0,0,0,.35);}
+
+  /* ---- Marcadores digitales ---- */
+  .score-box{background:#03060f;border-color:var(--gold);
+    box-shadow:inset 0 0 12px rgba(243,211,107,.14),0 0 10px rgba(243,211,107,.1);}
+  .points-pill{background:rgba(243,211,107,.14);}
+
+  /* ---- Tablas: podio ---- */
+  tbody tr:hover td{background:rgba(255,255,255,.035);}
+  td.rank{font-weight:800;}
+  td.rank.r1::before{content:"🥇 ";} td.rank.r2::before{content:"🥈 ";} td.rank.r3::before{content:"🥉 ";}
+  td.rank.r1{color:var(--gold-bright);}
+  footer{color:var(--chalk-dim);}
 </style>
 </head>
 <body>
@@ -806,12 +919,62 @@ function toast(msg){ const el=document.getElementById("toast"); el.textContent=m
 function esc(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function inp(style=""){ return `style="width:100%;padding:8px 10px;border-radius:7px;background:var(--ink);border:1px solid var(--line);color:var(--chalk);font-size:14px;${style}"`; }
 
+
+/* =====================================================================
+   TEMA — emblema de respaldo y cartelera ("ticker") de cierres de apuestas
+   El logo oficial de la CONMEBOL no viene incluido: si subes un archivo
+   «logo-conmebol.png» junto a index.html, se muestra en el encabezado.
+   (Opcional: «logo-libertadores.png» y «logo-sudamericana.png» aparecen en los botones de torneo.)
+   Mientras no exista, se usa este emblema propio (balón + estrellas).
+   ===================================================================== */
+const BRAND_SVG=`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Polla CONMEBOL">
+  <defs><linearGradient id="bgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d36b"/><stop offset="1" stop-color="#9c7a10"/></linearGradient></defs>
+  <circle cx="50" cy="50" r="47" fill="#060a1a" stroke="url(#bgold)" stroke-width="4"/>
+  <circle cx="50" cy="50" r="39" fill="none" stroke="url(#bgold)" stroke-width="1.4" stroke-dasharray="2.5 3"/>
+  <g fill="url(#bgold)" font-family="Arial,sans-serif" font-size="11" text-anchor="middle"><text x="30" y="30">★</text><text x="50" y="23">★</text><text x="70" y="30">★</text></g>
+  <circle cx="50" cy="57" r="22" fill="#ffffff"/>
+  <polygon points="50,47 58,53 55,63 45,63 42,53" fill="#060a1a"/>
+  <g stroke="#060a1a" stroke-width="2" stroke-linecap="round"><line x1="50" y1="47" x2="50" y2="37"/><line x1="58" y1="53" x2="67" y2="50"/><line x1="55" y1="63" x2="61" y2="71"/><line x1="45" y1="63" x2="39" y2="71"/><line x1="42" y1="53" x2="33" y2="50"/></g>
+  <path d="M18 72 Q50 92 82 72" fill="none" stroke="url(#bgold)" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+function fmtDateShort(iso){
+  const p=(iso||"").split("-");
+  if(p.length!==3) return iso||"";
+  const meses=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  return `${+p[2]} ${meses[+p[1]-1]} ${p[0]}`;
+}
+/* Próxima fase de un torneo que todavía no cerró sus apuestas y tiene fecha de inicio */
+function nextCloseInfo(t){
+  const r=TOURNEYS[t].rounds.find(x=>x.startDate&&!isRoundLocked(t,x));
+  if(!r) return null;
+  const days=Math.ceil((new Date(r.startDate+"T00:00:00")-new Date())/86400000);
+  return {label:`${TOURNEYS[t].short} · ${r.label}`,date:r.startDate,days};
+}
+function oddsTickerHtml(){
+  const items=[];
+  ["CL","CS"].forEach(t=>{
+    const n=nextCloseInfo(t);
+    if(n){
+      const when=n.days>1?`faltan ${n.days} días`:(n.days===1?"falta 1 día":"¡hoy!");
+      items.push(`<span class="tk"><b>${esc(n.label)}</b> · cierran las apuestas el <i>${fmtDateShort(n.date)}</i> · ${when}</span>`);
+    }else{
+      items.push(`<span class="tk"><b>${esc(TOURNEYS[t].short)}</b> · sin fases con cierre automático pendiente</span>`);
+    }
+  });
+  items.push(`<span class="tk">⚽ Grupos · Octavos · Cuartos · Semifinal · Final</span>`);
+  items.push(`<span class="tk">🎟️ Marcador exacto <b>8 pts</b> · clasificado <b>10 pts</b> · llave perfecta <b>+5</b></span>`);
+  items.push(`<span class="tk">🏆 La Final vale <b>×2</b></span>`);
+  const row=items.join('<span class="tk-sep">◆</span>');
+  return `<div class="ticker" aria-label="Cartelera de apuestas"><div class="ticker-track">${row}<span class="tk-sep">◆</span>${row}<span class="tk-sep">◆</span></div></div>`;
+}
 /* =====================================================================
    RENDER RAÍZ
    ===================================================================== */
 function render(){
   const app=document.getElementById("app");
   const t=STATE.tournament;
+  document.body.setAttribute("data-theme",t);
   const fbBanner=(!cloudEnabled)?`
     <div class="readonly-note" style="margin-bottom:14px;">
       ⚠️ <b>Sincronización en la nube no configurada.</b> Ahora mismo, cada dispositivo/navegador guarda sus propios datos por separado (por eso los cambios de uno no los ve el otro). Para que todos compartan el mismo cuadro, pronósticos y tabla, el administrador debe completar la configuración de Supabase (gratis, 10 minutos) — ver "guia-supabase-sincronizacion.md".
@@ -830,11 +993,18 @@ function render(){
     </div>
   `;
   app.innerHTML=`
-    <div class="hero">
-      <span class="eyebrow">Amigos · Temporada 2027</span>
-      <h1>Polla CONMEBOL 2027</h1>
+    <header class="hero">
+      <div class="brand">
+        <img class="brand-logo" src="logo-conmebol.png" alt="CONMEBOL" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <div class="brand-fallback">${BRAND_SVG}</div>
+        <div class="brand-text">
+          <span class="eyebrow">Fútbol · Apuestas entre amigos · 2027</span>
+          <h1>Polla CONMEBOL <span class="ball">⚽</span></h1>
+        </div>
+      </div>
       <p class="sub">Edición 2027 de Copa Libertadores y Copa Sudamericana entre amigos, desde la fase de grupos: ordená las 4 posiciones de cada grupo y, en las llaves, marcador de ida, de vuelta y quién clasifica — cada ronda vale más que la anterior.</p>
-    </div>
+    </header>
+    ${oddsTickerHtml()}
     <div class="ladder">
       <div class="rung"><span class="name">Grupos</span><span class="mult">×1</span></div>
       <div class="rung"><span class="name">Octavos</span><span class="mult">×1</span></div>
@@ -845,8 +1015,8 @@ function render(){
     ${identityHtml}
     ${fbBanner}
     <div class="tsel">
-      <button class="${t==="CL"?"on":""}" onclick="switchTourney('CL')">🏆 Libertadores<small>Edición 2027</small></button>
-      <button class="${t==="CS"?"on":""}" onclick="switchTourney('CS')">🥈 Sudamericana<small>Edición 2027</small></button>
+      <button class="${t==="CL"?"on":""}" onclick="switchTourney('CL')"><img class="tlogo" src="logo-libertadores.png" alt="" onerror="this.remove()">🏆 Libertadores<small>Edición 2027</small></button>
+      <button class="${t==="CS"?"on":""}" onclick="switchTourney('CS')"><img class="tlogo" src="logo-sudamericana.png" alt="" onerror="this.remove()">🥈 Sudamericana<small>Edición 2027</small></button>
     </div>
     <div class="tabs">
       ${TAB_KEYS.map(k=>tabBtn(k,k==="admin"?(STATE.isAdmin?"⚙ Admin ●":"⚙ Admin"):k.charAt(0).toUpperCase()+k.slice(1))).join("")}
@@ -1752,8 +1922,8 @@ function renderTabla(){
   assignRanks(combined, ["total"]);
 
   const thead=`<thead><tr><th>#</th><th>Participante</th><th>Puntos</th><th>Exactos</th><th>Clasif.</th><th>Semis+Final</th><th>Dif. gol</th></tr></thead>`;
-  const mkRows=rows=>rows.length?rows.map(r=>`<tr><td class="rank">${r._rank}</td><td>${esc(r.name)}</td><td><b>${r.total.toFixed(2)}</b></td><td class="muted">${r.exact}</td><td class="muted">${r.clasOk}</td><td class="muted">${r.semiFinalPts.toFixed(2)}</td><td class="muted">${r.diffOk}</td></tr>`).join(""):`<tr><td colspan="7" class="empty">Sin datos todavía.</td></tr>`;
-  const comb3=combined.length?combined.map(r=>`<tr><td class="rank">${r._rank}</td><td>${esc(r.name)}</td><td><b>${r.total.toFixed(2)}</b></td></tr>`).join(""):`<tr><td colspan="3" class="empty">Sin datos todavía.</td></tr>`;
+  const mkRows=rows=>rows.length?rows.map(r=>`<tr><td class="rank r${r._rank}">${r._rank}</td><td>${esc(r.name)}</td><td><b>${r.total.toFixed(2)}</b></td><td class="muted">${r.exact}</td><td class="muted">${r.clasOk}</td><td class="muted">${r.semiFinalPts.toFixed(2)}</td><td class="muted">${r.diffOk}</td></tr>`).join(""):`<tr><td colspan="7" class="empty">Sin datos todavía.</td></tr>`;
+  const comb3=combined.length?combined.map(r=>`<tr><td class="rank r${r._rank}">${r._rank}</td><td>${esc(r.name)}</td><td><b>${r.total.toFixed(2)}</b></td></tr>`).join(""):`<tr><td colspan="3" class="empty">Sin datos todavía.</td></tr>`;
   return `
     <div class="card"><h2>1. Ranking Copa Libertadores</h2><p class="hint">Desempate: exactos → clasificados → puntos semis/final → diferencias de gol. Si dos participantes empatan en TODOS estos criterios, quedan en el mismo puesto (ej: ambos primeros, y el siguiente pasa a ser tercero).</p><table>${thead}<tbody>${mkRows(clRows)}</tbody></table></div>
     <div class="card"><h2>2. Ranking Copa Sudamericana</h2><p class="hint">Incluye la Fase Previa (×1). Mismo criterio de desempate y de empate en el puesto.</p><table>${thead}<tbody>${mkRows(csRows)}</tbody></table></div>
